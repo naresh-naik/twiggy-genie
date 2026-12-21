@@ -1,5 +1,7 @@
 # Phase 8 · Release review
 
+**Update** — [Reopened phases 6–8](followup.md) supersede the original release decision, deployment and bonus scope below.
+
 **Prompt** — Package a reproducible service, verify authentication and ordering over HTTPS from an independent client, and record each failure before deciding whether this build can be submitted.
 
 ## Plan and evidence

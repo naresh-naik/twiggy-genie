@@ -1,5 +1,9 @@
 # Twiggy Genie
 
+[Open the GitHub Pages walkthrough](https://naresh-naik.github.io/twiggy-genie/) · [Latest phase review](reports/followup.md)
+
+The public site replays five recorded conversations without collecting credentials. Run Docker for interactive ordering, shared carts, live chat and the MCP endpoint.
+
 A simulated food-delivery service for six Indian cities. Order through the browser or connect a remote MCP client to the same eight commerce tools. Python 3.12, FastAPI, the official MCP Python SDK, PostgreSQL and plain HTML, CSS and JavaScript.
 
 [Architecture](ARCHITECTURE.md) · [Phase reports](reports/README.md) · [Product brief](docs/PRD.md) · [Design proposal](docs/TRD.md) · [Build plan](docs/PLAN.md)
@@ -85,27 +89,33 @@ export BASE_URL=http://127.0.0.1:8000
 python -m pytest -q
 python tests/ui_smoke.py
 python tests/ui_live.py
+python tests/ui_group.py
+python tests/pages.py
 python evals.py "$BASE_URL"
 ```
 
-The two Playwright scripts use installed Chrome. The live browser check uses BASE_URL or defaults to port 8000. Without the database and server variables pytest skips the concurrency and live cases.
+The Playwright scripts use installed Chrome. The live browser check uses BASE_URL or defaults to port 8000. Without the database and server variables pytest skips the concurrency and live cases.
 
 | Local measurement | Result |
 |---|---|
-| Automated tests with live server and isolated PostgreSQL | 28 passed |
+| Automated tests with live server and isolated PostgreSQL | 34 passed |
 | Task success | 35/40 (87.5%) |
 | Macro average over 13 distinct prompts | 85.4% |
 | Observed constraint violations | 0/40 |
-| Mean MCP calls per case | 3.20 |
-| Mean / p95 chat latency across all turns per case | 241 / 344 ms |
+| Mean MCP calls per case | 3.55 |
+| Mean / p95 chat latency across all turns per case | 270 / 354 ms |
 | Model spend | $0 total, $0 per case on the deterministic path |
 
 [Final results](reports/evaluation.md) · [Case traces](reports/eval.jsonl) · [Baseline](reports/evaluation-initial.md) · [Failure analysis](reports/integration.md)
 
 IDs 5, 15, 20, 29 and 34 lacked a matching open vendor in the requested city. These remain failures under the strict purchase rubric. The initial response sometimes suggested fewer portions when even one was unavailable. Genie now checks one serving before asking. The internal 90% target remains unmet. The evaluator inspects snapshots after each turn and uses wording checks for refusals. It cannot prove the absence of temporary writes inside a turn. For model-enabled runs provide INPUT_USD_PER_M and OUTPUT_USD_PER_M for pricing.
 
+## Group ordering
+
+Start a cart, expand Group order and create an invite. Send the private link only to intended guests. Signed-in guests in the same city can add items from that restaurant for 30 minutes. The host pays the simulated total and must approve a fresh preview after any edit. Revoke the link at any time. Dietary and allergen exclusions contributed by guests persist until the cart is cleared. The host budget covers the entire order.
+
 ## Deployment
 
-Build the Dockerfile on a long-running HTTPS container service. Set DATABASE_URL to a persistent PostgreSQL instance, PUBLIC_ORIGIN to the exact external HTTPS origin, and PORT if needed. Use one worker. Configure the proxy to preserve the host and original scheme and forward streams without buffering. Check /health, mint a fresh test token and run the remote SDK tests against the external origin. The container migrates and seeds on startup. [Release verification](reports/release.md) records what was actually tested.
+Hosting is restricted to GitHub Pages for the public replay and local Docker for the service. The following notes describe the server requirements if that constraint ever changes. Set DATABASE_URL to a persistent PostgreSQL instance, PUBLIC_ORIGIN to the exact external HTTPS origin, and PORT if needed. Use one worker. Configure the proxy to preserve the host and original scheme and forward streams without buffering. Check /health, mint a fresh test token and run the remote SDK tests against the external origin. The container migrates and seeds on startup. [Release verification](reports/release.md) records what was actually tested.
 
 The UI includes limited Hinglish, meal-time suggestions, live status, voice dictation and optional speech playback. Browser support and microphone permission vary. Check profile restrictions and the preview. No catalogue can establish food cross-contact safety.

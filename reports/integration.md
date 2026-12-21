@@ -1,5 +1,7 @@
 # Integration review
 
+**Update** — [Reopened phases 6–8](followup.md) supersede the original release decision, deployment and bonus scope below.
+
 ## Phase 2 · Accounts and isolation
 
 **Prompt** — Prove an eval token is a fresh identity, then verify real session signup, editing, logout, revocation and isolation.
@@ -42,7 +44,7 @@
 
 **Failure and fix** — The first run suggested fewer portions for an unavailable meal. Added one read-only search when a multi-portion request fails. Added tests for both outcomes. The second run correctly asks about a different dish when a single serving cannot be found. The extra reads raised the mean from 3.12 to 3.20 calls per case.
 
-**Decision** — [Retest](evaluation.md) and [final traces](eval.jsonl) still record all five as failures. The internal 90% target was missed. Proceed with a demo and disclose the limitation. Do not claim every intent is achievable. There was no paid model in either run.
+**Decision** — [Retest](phase6-previous.md) and [final traces](phase6-previous.jsonl) still record all five as failures. The internal 90% target was missed. Proceed with a demo and disclose the limitation. Do not claim every intent is achievable. There was no paid model in either run.
 
 ## Phase 7 · Enhancements
 
