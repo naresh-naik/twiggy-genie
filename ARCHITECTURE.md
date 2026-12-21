@@ -30,6 +30,8 @@ A model instruction cannot make a network retry atomic. The checkout transaction
 
 Above ₹2,000 the first approval only creates a fresh second challenge. A second affirmative must supply that new ID and extra_confirmed=true. The second challenge also expires after five minutes. Genie keeps its pending ID in private user state so it survives turns. It never accepts an ID from chat text. External clients must present the user's preview and collect consent themselves. The server can verify the proof sequence, not whether a human saw another client's screen.
 
+Chat approvals are session-bound. The browser echoes the preview event’s review_ref on its affirmative turn. This fingerprint does not authorize MCP placement. Overlapping turns are rejected and the pending reference is checked again inside the per-user lock. The raw confirmation ID stays server-side.
+
 ## Storage and tradeoffs
 
 User profiles, conversation state, catalogue attributes, cart quantities and frozen order lines use JSON columns. Keys, owners, status, timestamps and sessions are relational. Whole rupees match the dataset. Quantities prepare in parallel. ETA is the longest preparation time plus rounded-up Haversine travel at 20 km/h. An optional pin overrides the fixed city center. The address string is not geocoded. No taxes, delivery fees, payment calls or real deliveries occur.

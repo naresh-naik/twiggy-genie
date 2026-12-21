@@ -119,7 +119,7 @@ def parse(text):
     aliases = {**ALIASES, "nuts": "nuts?"}
     # Expand grouped exclusions before consuming individual allergy tokens.
     known = "|".join(aliases.values())
-    grouped = rf"({trigger}(?:{known})\b)(?:\s+(?:and|or)\s+|,\s*(?=(?:{known})\b))"
+    grouped = rf"({trigger}(?:{known})\b)(?:\s+(?:and|or)\s+(?!{trigger})|\s*[&/]\s*|,\s*(?=(?:{known})\b))"
     while re.search(grouped, s):
         s = re.sub(grouped, r"\1 no ", s)
     for key, synonyms in aliases.items():
@@ -222,12 +222,16 @@ async def approve(pending, state, call, emit):
     return f"Order {order['order_id']} placed. Ask me to track it anytime."
 
 
+def affirmative(text):
+    return text.lower().strip().rstrip(".! ") in {"yes", "yes please", "haan", "ha", "haan ji"}
+
+
 async def respond(text: str, profile: dict, state: dict, call, emit) -> str:
     s = text.lower().strip().rstrip(".!? ")
     suggestion = state.pop("suggestion", None)
     pending = state.pop("pending", None)
     state.pop("usage", None)
-    if s in {"yes", "yes please", "haan", "ha", "haan ji"}:
+    if affirmative(text):
         return await approve(pending, state, call, emit)
     if s in {"no", "no thanks", "cancel", "stop", "nahi", "nahin", "never mind"}:
         return "No order placed. Your cart is unchanged."
@@ -287,6 +291,8 @@ async def respond(text: str, profile: dict, state: dict, call, emit) -> str:
         if len(past) != 1 or lines:
             return "Which dish would you like to reorder?"
         return await change(dish_id=past[0]["dish_id"], quantity=past[0]["quantity"])
+    if re.search(r"(?<!\w)[−-]\s*\d|\d+[./]\d+", s):
+        return "How many whole portions would you like?"
     count = quantity(s)
     if count is not None and not 1 <= count <= 100:
         return "How many portions would you like, between 1 and 100?"

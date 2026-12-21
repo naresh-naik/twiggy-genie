@@ -18,7 +18,7 @@ def run():
         page.fill("[name=email]", secrets.token_hex(10) + "@example.invalid")
         page.fill("[name=password]", secrets.token_urlsafe(20))
         page.fill("[name=address]", "Test Street")
-        page.fill("[name=budget]", "1200")
+        page.fill("[name=budget]", "5000")
         page.click("#save")
         expect(page.locator("#account")).to_have_text("Profile")
 
@@ -41,6 +41,17 @@ def run():
         page.once("dialog", lambda d: d.accept())
         page.get_by_text("Cancel order", exact=True).click()
         expect(page.locator("#order")).to_contain_text("cancelled", timeout=12000)
+        request("order 10 dosa")
+        confirm = page.locator(".preview .primary").last
+        confirm.click()
+        expect(page.locator("#send")).to_be_enabled(timeout=30000)
+        expect(page.locator("#count")).to_have_text("10")
+        expect(page.locator("#order")).to_contain_text("cancelled")
+        expect(page.locator("#feed")).to_contain_text("Reply yes again")
+        confirm.click()
+        expect(page.locator("#count")).to_have_text("0", timeout=30000)
+        expect(page.locator("#order")).to_contain_text("placed", timeout=12000)
+        print("High-value checkout required two separate clicks.")
         assert not errors, errors
         print("Live signup, cart edit, approval and cancellation passed.")
         browser.close()

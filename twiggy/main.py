@@ -198,6 +198,7 @@ def cancel(request: Request, order_id: str):
 
 class Chat(auth.Strict):
     text: str = Field(min_length=1, max_length=2000)
+    review_ref: str | None = Field(None, max_length=64)
 
 
 locks = weakref.WeakValueDictionary()
@@ -215,14 +216,24 @@ def save_state(raw, user, state):
             current.state = state
 
 
-async def conversation(raw, text, lock, queue):
+def review_ref(pending):
+    return auth.digest(pending["id"]) if pending else None
+
+
+async def conversation(raw, text, lock, queue, expected):
     async def emit(kind, data):
+        if kind == "preview":
+            data = {**data, "review_ref": auth.digest(data["confirmation_id"])}
         await queue.put({**{k: v for k, v in data.items() if k != "confirmation_id"}, "type": kind})
 
     try:
         async with lock:
             user = await run_in_threadpool(read_user, raw)
             state = dict(user.state)
+            # Never let a queued turn consume a newer challenge than the one it arrived with.
+            if genie.affirmative(text) and review_ref(state.get("pending")) != expected:
+                await emit("error", {"message": "The review changed. Please preview again."})
+                return
             url = os.getenv("MCP_INTERNAL_URL", "http://127.0.0.1:8000/mcp")
             async with httpx.AsyncClient(
                 headers={"Authorization": "Bearer " + raw}, trust_env=False, timeout=20
@@ -254,6 +265,8 @@ async def conversation(raw, text, lock, queue):
                             return data
 
                         answer = await genie.respond(text, user.profile, state, call, emit)
+            if state.get("pending"):
+                state["pending"]["session"] = auth.digest(raw)
             await run_in_threadpool(save_state, raw, user, state)
             for i in range(0, len(answer), 12):
                 await emit("text", {"text": answer[i : i + 12]})
@@ -272,9 +285,20 @@ async def chat(request: Request, body: Chat):
     user = await run_in_threadpool(read_user, raw)
     lock = locks.setdefault(user.id, asyncio.Lock())
 
+    pending = user.state.get("pending")
+    expected = review_ref(pending)
+    if lock.locked():
+        raise HTTPException(409, "A turn is still running. Wait for the reply.")
+    if pending and genie.affirmative(body.text):
+        browser = not request.headers.get("authorization", "").lower().startswith("bearer ")
+        if pending.get("session") != auth.digest(raw) or (
+            (browser or body.review_ref is not None) and body.review_ref != expected
+        ):
+            raise HTTPException(409, "Please review the current cart in this session first.")
+
     async def stream():
         queue = asyncio.Queue()
-        task = asyncio.create_task(conversation(raw, body.text, lock, queue))
+        task = asyncio.create_task(conversation(raw, body.text, lock, queue, expected))
         try:
             while (event := await queue.get()) is not None:
                 yield json.dumps(event) + "\n"

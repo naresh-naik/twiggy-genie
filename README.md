@@ -98,15 +98,15 @@ The Playwright scripts use installed Chrome. The live browser check uses BASE_UR
 
 | Local measurement | Result |
 |---|---|
-| Automated tests with live server and isolated PostgreSQL | 34 passed |
+| Automated tests with live server and isolated PostgreSQL | 55 passed |
 | Task success | 35/40 (87.5%) |
 | Macro average over 13 distinct prompts | 85.4% |
 | Observed constraint violations | 0/40 |
 | Mean MCP calls per case | 3.55 |
-| Mean / p95 chat latency across all turns per case | 270 / 354 ms |
+| Mean / p95 chat latency across all turns per case | 288 / 373 ms |
 | Model spend | $0 total, $0 per case on the deterministic path |
 
-[Final results](reports/evaluation.md) · [Case traces](reports/eval.jsonl) · [Baseline](reports/evaluation-initial.md) · [Failure analysis](reports/integration.md)
+[QA review](reports/qa/README.md) · [Final results](reports/qa/evaluation.md) · [Case traces](reports/qa/eval.jsonl) · [Baseline](reports/evaluation-initial.md) · [Failure analysis](reports/integration.md)
 
 IDs 5, 15, 20, 29 and 34 lacked a matching open vendor in the requested city. These remain failures under the strict purchase rubric. The initial response sometimes suggested fewer portions when even one was unavailable. Genie now checks one serving before asking. The internal 90% target remains unmet. The evaluator inspects snapshots after each turn and uses wording checks for refusals. It cannot prove the absence of temporary writes inside a turn. For model-enabled runs provide INPUT_USD_PER_M and OUTPUT_USD_PER_M for pricing.
 

@@ -93,7 +93,9 @@ form.onsubmit = async event => {
   finally { $('#save').disabled = false; }
 };
 
+let reviewRef;
 function disableReviews() {
+  reviewRef = undefined;
   document.querySelectorAll('.preview button').forEach(b => b.disabled = true);
 }
 function renderCart(cart) {
@@ -140,6 +142,7 @@ function renderCart(cart) {
 }
 function showReview(cart) {
   renderCart(cart);
+  reviewRef = cart.review_ref;
   const review = message('', 'preview');
   add(review,'h3','Review your order · ' + cart.restaurant_name);
   for (const line of cart.lines) add(review,'p',line.quantity + ' × ' + line.name + ' · ₹' + line.price * line.quantity);
@@ -154,6 +157,7 @@ async function send(text) {
   input.value = text;
   if (!profile) return openForm('login');
   busy = true;
+  const review_ref = reviewRef;
   disableReviews();
   input.value = '';
   $('#send').disabled = true;
@@ -161,7 +165,7 @@ async function send(text) {
   const pending = message('Checking…','trace');
   let reply;
   try {
-    const response = await api('chat',{text});
+    const response = await api('chat',{text,review_ref});
     let buffer = '';
     function consume(line) {
       if (!line.trim()) return;

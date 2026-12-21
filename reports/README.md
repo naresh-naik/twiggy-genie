@@ -1,5 +1,7 @@
 # Phase reports and decisions
 
+[Latest QA review and regression evidence](qa/README.md)
+
 **Update** — [Reopened phases 6–8](followup.md) supersede the original release decision, deployment and bonus scope below.
 
 Each linked entry contains its working prompt, approach, evidence and decision. The workstreams shared contracts and ran in parallel. These are review gates, not a claim that each file was created sequentially.
