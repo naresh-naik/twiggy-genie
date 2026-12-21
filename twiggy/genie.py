@@ -360,6 +360,34 @@ async def respond(text: str, profile: dict, state: dict, call, emit) -> str:
     if not options:
         if named:
             return "I couldn’t verify that restaurant with your filters. Which restaurant did you mean?"
+        # Offer a different meal only with explicit opt-in. Keep all hard filters.
+        if not lines and (search.get("query") or search.get("cuisine")):
+            flexible = {k: v for k, v in search.items() if k not in ("query", "cuisine")}
+            other = await call("search_restaurants", max_price=int(remaining // count), **flexible)
+            choices = [
+                d for r in other.get("restaurants", []) for d in r["dishes"] if "dish_id" in d
+            ]
+            if choices:
+                words = set(search.get("query", "").lower().split())
+                alternative = min(
+                    choices,
+                    key=lambda d: (
+                        -len(words.intersection(d["name"].lower().split())),
+                        -d["rating"],
+                        d["price"],
+                    ),
+                )
+                state["suggestion"] = {
+                    "id": alternative["dish_id"],
+                    "count": count,
+                    "rules": rules,
+                    "revision": cart["revision"],
+                }
+                return (
+                    f"I couldn’t find that in {profile['city']} within your limits. "
+                    f"Would you like {count} × {alternative['name']} for ₹{count * alternative['price']} instead? "
+                    "Say “add it” to see a preview."
+                )
         if count > 1 and not lines:
             single = await call("search_restaurants", max_price=remaining, **search)
             if any(

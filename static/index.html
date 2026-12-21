@@ -56,11 +56,31 @@
 <h2><svg width="22" viewBox="0 0 24 24"><path d="M4 7H20L21 21H3ZM8 9V6a4 4 0 0 1 8 0v3"/></svg>Your cart <b id="count">0</b></h2>
 <div id="lines"></div>
 <div id="total">Total<strong>₹0</strong></div>
+<section id="sharing" hidden>
+<details><summary>Group order</summary>
+<p>Select a dish first. Friends can add to this cart. Only you can check out.</p>
+<button id="share">Create invite</button>
+<div id="linkbox" hidden>
+<label>Private invitation<input id="invite" readonly></label>
+<button id="copy">Copy link</button>
+</div>
+<button id="refresh">Refresh cart</button>
+<button id="revoke">Revoke link</button>
+<p role="status" id="shareStatus"></p>
+</details></section>
 <section id="prefs"><h3>Meal preferences</h3><p id="summary">Set your diet, allergens and budget for personalized matches.</p><button id="edit">Set preferences →</button></section>
 <section id="order" hidden></section>
 <a href="#chat">Back to Genie ↑</a>
 </aside>
 </main>
+<dialog id="group" aria-labelledby="groupTitle">
+<button id="leave">Leave</button>
+<h2 id="groupTitle">Group order</h2>
+<p>Choose an item for your host’s cart. Your own cart stays separate.</p>
+<p id="groupNotice" role="status"></p>
+<button id="retry">Refresh menu</button>
+<div id="menu"></div>
+</dialog>
 <dialog id="modal" aria-labelledby="title">
 <button id="close" aria-label="Close">×</button>
 <h2 id="title">Sign in</h2>

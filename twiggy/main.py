@@ -20,7 +20,7 @@ from pydantic import Field
 from starlette.concurrency import run_in_threadpool
 from starlette.routing import Route
 
-from . import auth, commerce, genie, tools
+from . import auth, commerce, genie, groups, tools
 from .auth import credential, identify
 from .db import Session
 
@@ -53,6 +53,7 @@ async def lifespan(app):
 
 app = FastAPI(lifespan=lifespan)
 app.include_router(auth.router)
+app.include_router(groups.router)
 app.mount("/static", StaticFiles(directory="static"))
 
 

@@ -37,6 +37,8 @@ class Cart(Base):
     revision = Column(Integer, nullable=False, default=0)
     quantities = Column(JSON, nullable=False)
     constraints = Column(JSON, nullable=False)
+    invite = Column(String, unique=True)
+    until = Column(Float)
     challenge = Column(JSON, nullable=True)
     requests = Column(JSON, nullable=False)
 
@@ -288,6 +290,8 @@ def edit(db, p, c, a):
         c.revision + 1,
         None,
     )
+    if not quantities or op == "replace_cart":
+        c.invite=None
     if rid:
         c.requests = dict(list(c.requests.items())[-99:]) | {rid: digest(a)}
     return view
@@ -359,6 +363,7 @@ def checkout(db, u, c, a, placing):
         },
     )
     db.add(order)
+    c.invite=None
     c.quantities, c.constraints, c.revision, c.challenge = {}, {}, c.revision + 1, None
     return serialize(order)
 

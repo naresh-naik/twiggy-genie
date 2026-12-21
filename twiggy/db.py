@@ -4,7 +4,10 @@ import uuid
 from sqlalchemy import JSON, ForeignKey, String, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
-engine = create_engine(os.getenv("DATABASE_URL", "sqlite:///twiggy.db"), pool_pre_ping=True)
+url = os.getenv("DATABASE_URL", "sqlite:///twiggy.db")
+if url.startswith(("postgresql://", "postgres://")):
+    url = "postgresql+psycopg://" + url.split("://", 1)[1]
+engine = create_engine(url, pool_pre_ping=True)
 Session = sessionmaker(engine, expire_on_commit=False)
 
 

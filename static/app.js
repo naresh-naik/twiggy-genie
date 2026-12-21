@@ -97,6 +97,9 @@ function disableReviews() {
   document.querySelectorAll('.preview button').forEach(b => b.disabled = true);
 }
 function renderCart(cart) {
+  if (cartRevision !== undefined && cart.revision !== cartRevision) disableReviews();
+  cartRevision = cart.revision;
+  $('#share').disabled = !cart.lines.length;
   const lines = $('#lines');
   lines.replaceChildren();
   const count = cart.lines.reduce((sum, line) => sum + line.quantity, 0);
@@ -283,9 +286,20 @@ async function load() {
   $('#edit').textContent = 'Edit preferences →';
   renderCart(await api('cart'));
   watchOrders();
+  $('#sharing').hidden = false;
+  if (inviteToken) await openMenu();
 }
+let cartRevision;
 renderCart({lines:[],total:0});
-load().catch(err => { if (profile) message(err.message); });
+let inviteToken = new URLSearchParams(location.hash.slice(1)).get('group');
+if (inviteToken) history.replaceState(null, '', location.pathname);
+load().catch(err => {
+  if (profile) message(err.message);
+  else if (inviteToken) {
+    openForm('login');
+    $('#title').textContent = 'Sign in to join group';
+  }
+});
 
 // Local meal-time suggestion. The same policy checks apply to chip clicks and typed requests.
 const hour = Number(new Intl.DateTimeFormat('en-GB', {
@@ -295,3 +309,86 @@ const [period, idea] = hour < 11 ? ['Breakfast','dosa'] :
   hour < 16 ? ['Lunch','rice'] : hour < 19 ? ['Snack','chaat'] : ['Dinner','paneer'];
 const ideaButton = add($('#suggestions'), 'button', period + ' idea · ' + idea);
 ideaButton.onclick = () => send('Suggest ' + idea);
+
+// A share token lives only in this tab. Never send it in a URL or store it on disk.
+const shareStatus = $('#shareStatus');
+$('#share').onclick = async () => {
+  try {
+    const share = await api('groups', undefined, 'POST');
+    $('#invite').value = location.origin + '/#group=' + encodeURIComponent(share.token);
+    $('#linkbox').hidden = false;
+    shareStatus.textContent = 'Expires at ' + new Date(share.expires_at * 1000).toLocaleTimeString();
+  } catch (err) { shareStatus.textContent = err.message; }
+};
+$('#copy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($('#invite').value);
+    shareStatus.textContent = 'Private link copied. Share only with your group.';
+  } catch {
+    $('#invite').select();
+    shareStatus.textContent = 'Copy the selected invitation manually.';
+  }
+};
+$('#revoke').onclick = async () => {
+  try {
+    await api('groups', undefined, 'DELETE');
+    $('#invite').value = '';
+    $('#linkbox').hidden = true;
+    shareStatus.textContent = 'Invite revoked.';
+  } catch (err) { shareStatus.textContent = err.message; }
+};
+async function refreshHost(auto) {
+  if (busy || !profile) return;
+  const before = cartRevision;
+  try {
+    const cart = await api('cart');
+    if (busy || before !== cartRevision) return;
+    if (cart.revision !== before) {
+      renderCart(cart);
+      shareStatus.textContent = 'Cart updated. Review again before checkout.';
+      message(shareStatus.textContent, 'trace');
+    } else if (!auto) shareStatus.textContent = 'Cart is up to date.';
+  } catch (err) { shareStatus.textContent = err.message; }
+}
+$('#refresh').onclick = () => refreshHost(false);
+setInterval(() => {
+  if (!document.hidden && (!$('#linkbox').hidden || $('#sharing details').open)) refreshHost(true);
+}, 4000);
+$('#leave').onclick = () => $('#group').close();
+$('#group').onclose = () => {
+  inviteToken = null;
+  $('#menu').replaceChildren();
+};
+$('#retry').onclick = () => openMenu();
+async function openMenu(notice = '') {
+  const dialog = $('#group'), menu = $('#menu'), feedback = $('#groupNotice');
+  if (!dialog.open) dialog.showModal();
+  menu.replaceChildren();
+  feedback.textContent = 'Finding options…';
+  $('#retry').disabled = true;
+  try {
+    const data = await api('groups/menu', {token:inviteToken});
+    if (!inviteToken) return;
+    $('#groupTitle').textContent = data.restaurant_name;
+    feedback.textContent = notice || (data.dishes.length ? '' : 'No eligible items available.');
+    for (const dish of data.dishes) {
+      const row = add(menu, 'div', '', 'row');
+      const info = add(row, 'div', '');
+      add(info, 'strong', dish.name + ' · ₹' + dish.price);
+      add(info, 'small', dish.veg_type + ' · Spice ' + dish.spice_level + '/5');
+      if (dish.allergens.length) add(info, 'small', 'Contains ' + dish.allergens.join(', '));
+      action(row, 'Add', async () => {
+        for (const button of dialog.querySelectorAll('#menu button,#retry')) button.disabled = true;
+        try {
+          await api('groups/add', {token:inviteToken,dish_id:dish.dish_id,quantity:1,revision:data.revision});
+          if (inviteToken) await openMenu('Added ' + dish.name + ' to the group cart.');
+        } catch (err) {
+          feedback.textContent = err.message + ' Refresh the menu to try again.';
+          $('#retry').disabled = false;
+        }
+        dialog.scrollTop = 0;
+      }, 'primary');
+    }
+  } catch (err) { feedback.textContent = err.message; }
+  finally { $('#retry').disabled = false; }
+}

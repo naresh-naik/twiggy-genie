@@ -97,3 +97,13 @@ details{margin-top:12px;font-size:14px}summary{cursor:pointer}
 #lines h3{margin-bottom:14px}
 #lines>button{width:100%;margin-top:12px}
 #lines .row + .row:has(button){padding-bottom:12px;border-bottom:var(--border)}
+#sharing,#group{font-size:14px}
+#sharing details{background:#f5f4ef;padding:13px;border-radius:13px}
+#sharing p,#group p{margin-top:8px}
+#sharing button,#group button{margin:8px 0 0;padding:7px 10px;font-size:13px}
+#sharing input{min-width:0}
+#shareStatus,#groupNotice{color:var(--accent);font-weight:600}
+#group #leave{float:right;margin:0 0 8px 10px}
+#menu .row{border-top:var(--border);padding-top:10px;margin-top:10px}
+#menu small{display:block}
+#suggestions button:last-child{grid-column:1/-1;justify-content:center;background:#fff7ed}
