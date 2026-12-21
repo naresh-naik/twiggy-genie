@@ -1,0 +1,432 @@
+"""One policy boundary shared by the commerce API and MCP tools."""
+
+import hashlib
+import json
+import math
+import secrets
+import time
+
+from sqlalchemy import JSON, Column, Float, ForeignKey, Integer, String, select
+
+from .db import Base, Dish, Restaurant, User
+
+DIETS = ("jain", "veg", "eggetarian", "nonveg")
+ALIASES = {
+    "peanuts": "peanut",
+    "groundnut": "peanut",
+    "milk": "dairy",
+    "eggs": "egg",
+    "soya": "soy",
+    "tree_nuts": "tree_nut",
+    "prawn": "shellfish",
+    "wheat": "gluten",
+}
+KNOWN = {"peanut", "tree_nut", "shellfish", "dairy", "gluten", "soy", "egg"}
+
+
+def travel(lat, lng, restaurant):
+    a, b = map(math.radians, (lat, restaurant["lat"]))
+    delta = math.radians(restaurant["lng"] - lng)
+    chord = math.sin((a - b) / 2) ** 2 + math.cos(a) * math.cos(b) * math.sin(delta / 2) ** 2
+    return math.ceil(2 * 6371 * math.asin(min(1, math.sqrt(chord))) * 60 / 20)
+
+
+class Cart(Base):
+    __tablename__ = "carts"
+    owner = Column(String, ForeignKey(User.id), primary_key=True)
+    revision = Column(Integer, nullable=False, default=0)
+    quantities = Column(JSON, nullable=False)
+    constraints = Column(JSON, nullable=False)
+    challenge = Column(JSON, nullable=True)
+    requests = Column(JSON, nullable=False)
+
+
+class Order(Base):
+    __tablename__ = "orders"
+    id = Column(String, primary_key=True)
+    owner = Column(String, ForeignKey(User.id), index=True, nullable=False)
+    created_at = Column(Float, nullable=False)
+    status = Column(String, index=True, nullable=False)
+    snapshot = Column(JSON, nullable=False)
+
+
+class Rejected(Exception):
+    pass
+
+
+def require(condition, code, message):
+    if not condition:
+        raise Rejected(code, message)
+
+
+def allergens(values):
+    result = set()
+    for value in values:
+        key = value.lower().strip().replace(" ", "_").replace("-", "_")
+        if key == "nuts":
+            result.update(["tree_nut", "peanut"])
+        else:
+            result.add(ALIASES.get(key, key))
+    require(result <= KNOWN, "UNKNOWN_ALLERGEN", "Unable to verify this restriction.")
+    return result
+
+
+def tighten(old, new):
+    require(
+        set(new) <= {"diet", "exclude_allergens", "max_total", "max_eta_minutes"},
+        "INVALID_CONSTRAINT",
+        "Unknown restriction.",
+    )
+    diets = [v.get("diet") or "nonveg" for v in [old, new]]
+    require(all(d in DIETS for d in diets), "INVALID_DIET", "Unknown diet.")
+    merged = {
+        "diet": min(diets, key=DIETS.index),
+        "exclude_allergens": sorted(
+            allergens(old.get("exclude_allergens") or [])
+            | allergens(new.get("exclude_allergens") or [])
+        ),
+    }
+    for k in ("max_total", "max_eta_minutes"):
+        values = [v[k] for v in (old, new) if v.get(k) is not None]
+        if values:
+            merged[k] = min(values)
+    return merged
+
+
+def policy(profile, rules):
+    return tighten(
+        {
+            "diet": profile["diet"],
+            "exclude_allergens": profile["allergens"],
+            "max_total": profile.get("budget", 500),
+        },
+        rules,
+    )
+
+
+def blockers(d, rules):
+    result = []
+    diet = rules["diet"]
+    if d["veg_type"] not in {
+        "veg": {"veg"},
+        "jain": {"veg"},
+        "eggetarian": {"veg", "egg"},
+        "nonveg": {"veg", "egg", "nonveg"},
+    }[diet] or (diet == "jain" and not d["jain_friendly"]):
+        result.append("DIET_CONFLICT")
+    tags = allergens(d["allergens"])
+    if d["veg_type"] == "egg":
+        tags.add("egg")
+    if tags.intersection(rules["exclude_allergens"]):
+        result.append("ALLERGEN_CONFLICT")
+    return result
+
+
+def summary(r):
+    return {
+        "restaurant_id": r["id"],
+        **{k: r[k] for k in ("name", "city", "cuisine", "rating", "is_open")},
+    }
+
+
+def line(d, minutes):
+    return {**d, "dish_id": d["id"], "eta_minutes": minutes + d["prep_minutes"]}
+
+
+def search(db, p, args, menu=False):
+    a = {k: v for k, v in args.items() if v is not None}
+    rules = policy(p, {k: a[k] for k in ("diet", "exclude_allergens") if k in a})
+    if a.get("veg_only"):
+        rules = tighten(rules, {"diet": "veg"})
+    q = a.get("query", "").casefold().strip()
+    rs = {}
+    for item in db.scalars(select(Restaurant).order_by(Restaurant.id)):
+        r = item.data
+        if menu:
+            if r["id"] != a.get("restaurant_id"):
+                continue
+        elif (
+            not r["is_open"]
+            or r["city"] != p["city"]
+            or r["city"].casefold() != a.get("city", p["city"]).casefold()
+            or r["rating"] < a.get("min_rating", 0)
+            or a.get("cuisine", "").casefold() not in r["cuisine"].casefold()
+        ):
+            continue
+        rs[r["id"]] = summary(r) | {
+            "dishes": [],
+            "travel": travel(p["lat"], p["lng"], r),
+        }
+    for item in db.scalars(select(Dish).where(Dish.restaurant_id.in_(rs.keys())).order_by(Dish.id)):
+        d = item.data
+        r = rs[item.restaurant_id]
+        if q not in " ".join([r["name"], r["cuisine"], d["name"]]).casefold():
+            continue
+        entry = line(d, r["travel"])
+        if (
+            not a.get("min_spice", 1) <= d["spice_level"] <= a.get("max_spice", 5)
+            or entry["eta_minutes"] > a.get("max_eta_minutes", math.inf)
+            or d["price"] > a.get("max_price", math.inf)
+        ):
+            continue
+        reasons = blockers(d, rules)
+        if not r["is_open"]:
+            reasons.append("CLOSED")
+        if r["city"] != p["city"]:
+            reasons.append("OUTSIDE_CITY")
+        if d["price"] > rules["max_total"]:
+            reasons.append("OVER_BUDGET")
+        if menu or not reasons:
+            r["dishes"].append(entry | {"eligible": not reasons, "blockers": reasons})
+    for r in rs.values():
+        del r["travel"]
+    if menu:
+        require(rs, "NOT_FOUND", "Restaurant not found.")
+        return next(iter(rs.values()))
+    return {"restaurants": [r for r in rs.values() if r["dishes"]]}
+
+
+def quote(db, p, quantities, constraints, revision):
+    rules = policy(p, constraints)
+    lines = []
+    issues = []
+    r = None
+    for key, count in quantities.items():
+        row = db.get(Dish, key)
+        require(row, "NOT_FOUND", "Dish not found.")
+        d = row.data
+        if r is None:
+            r = db.get(Restaurant, row.restaurant_id, with_for_update={"read": True}).data
+            if not r["is_open"]:
+                issues.append("CLOSED")
+            if p["city"] != r["city"]:
+                issues.append("OUTSIDE_CITY")
+        require(
+            row.restaurant_id == r["id"],
+            "DIFFERENT_RESTAURANT",
+            "Confirm a restaurant switch first.",
+        )
+        issues.extend(blockers(d, rules))
+        lines.append(
+            line(d, travel(p["lat"], p["lng"], r))
+            | {"quantity": count, "line_total": count * d["price"]}
+        )
+    total = sum(v["line_total"] for v in lines)
+    eta = max((v["eta_minutes"] for v in lines), default=0)
+    if total > rules["max_total"]:
+        issues.append("OVER_BUDGET")
+    if eta > rules.get("max_eta_minutes", math.inf):
+        issues.append("ETA_EXCEEDED")
+    return {
+        "revision": revision,
+        "restaurant_id": r and r["id"],
+        "restaurant_name": r and r["name"],
+        "lines": lines,
+        "total": total,
+        "subtotal": total,
+        "eta_minutes": eta,
+        "blockers": list(dict.fromkeys(issues)),
+        "constraints": constraints,
+    }
+
+
+def enforce(view):
+    if view["blockers"]:
+        code = view["blockers"][0]
+        raise Rejected(code, "Cart blocked by " + code.lower().replace("_", " ") + ".")
+
+
+def digest(payload):
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
+def edit(db, p, c, a):
+    rid = a.get("request_id")
+    if rid and rid in c.requests:
+        require(c.requests[rid] == digest(a), "REQUEST_CONFLICT", "Request ID already used.")
+        return quote(db, p, c.quantities, c.constraints, c.revision)
+    check_revision(c, a)
+    quantities = c.quantities.copy()
+    op = a.get("operation", "add")
+    key = a.get("dish_id")
+    count = a.get("quantity", 1)
+    require(
+        type(count) is int and 1 <= count <= 1000,
+        "INVALID_QUANTITY",
+        "Use 1–1000 items.",
+    )
+    require(
+        op in ("add", "set", "remove", "swap", "replace_cart"),
+        "INVALID_OPERATION",
+        "Unsupported edit.",
+    )
+    if op == "replace_cart":
+        quantities.clear()
+    if op in ("remove", "swap"):
+        previous = key if op == "remove" else a.get("replace_dish_id")
+        require(previous in quantities, "NOT_FOUND", "Cart line not found.")
+        old = quantities.pop(previous)
+        if op == "swap" and "quantity" not in a:
+            count = old
+    if op != "remove":
+        quantities[key] = count + (0 if op == "set" else quantities.get(key, 0))
+        require(quantities[key] <= 1000, "INVALID_QUANTITY", "Too many items.")
+    if a.get("restaurant_id"):
+        row = db.get(Dish, key)
+        require(
+            row and row.restaurant_id == a["restaurant_id"],
+            "RESTAURANT_MISMATCH",
+            "Dish and restaurant do not match.",
+        )
+    rules = tighten(c.constraints, a.get("constraints") or {}) if quantities else {}
+    view = quote(db, p, quantities, rules, c.revision + 1)
+    if op != "remove":
+        enforce(view)
+    c.quantities, c.constraints, c.revision, c.challenge = (
+        quantities,
+        rules,
+        c.revision + 1,
+        None,
+    )
+    if rid:
+        c.requests = dict(list(c.requests.items())[-99:]) | {rid: digest(a)}
+    return view
+
+
+def check_revision(c, a):
+    require(
+        a.get("expected_revision") in (None, c.revision),
+        "STALE_CART",
+        "Refresh your cart.",
+    )
+
+
+def checkout(db, u, c, a, placing):
+    now = time.time()
+    token = a.get("confirmation_id")
+    challenge = c.challenge or {}
+    if placing:
+        require(
+            token
+            and secrets.compare_digest(challenge.get("token", ""), digest(token))
+            and challenge["expires_at"] > now,
+            "INVALID_CONFIRMATION",
+            "Request a fresh preview.",
+        )
+    check_revision(c, a)
+    view = quote(db, u.profile, c.quantities, c.constraints, c.revision)
+    require(view["lines"], "EMPTY_CART", "Add a dish first.")
+    enforce(view)
+    fingerprint = digest([view, u.profile, u.revision])
+    high = view["total"] > 2000
+    if placing:
+        require(
+            challenge["quote"] == fingerprint,
+            "INVALID_CONFIRMATION",
+            "The quote changed.",
+        )
+        require(
+            bool(a.get("extra_confirmed")) == challenge["second"],
+            "INVALID_CONFIRMATION",
+            "Follow the confirmation steps.",
+        )
+    if not placing or (high and not challenge["second"]):
+        raw = secrets.token_urlsafe(32)
+        c.challenge = {
+            "token": digest(raw),
+            "expires_at": now + 300,
+            "quote": fingerprint,
+            "second": placing,
+        }
+        return view | {
+            "address": u.profile.get("address", u.profile["city"]),
+            "confirmation_id": raw,
+            "expires_at": now + 300,
+            "requires_extra_confirmation": high,
+        }
+    order = Order(
+        id=secrets.token_hex(12),
+        owner=u.id,
+        status="PLACED",
+        created_at=now,
+        snapshot={
+            "items": view["lines"],
+            "restaurant_name": view["restaurant_name"],
+            "restaurant_id": view["restaurant_id"],
+            "total": view["total"],
+            "eta_at": now + 60 * view["eta_minutes"],
+            "address": u.profile.get("address", u.profile["city"]),
+        },
+    )
+    db.add(order)
+    c.quantities, c.constraints, c.revision, c.challenge = {}, {}, c.revision + 1, None
+    return serialize(order)
+
+
+def serialize(o):
+    return o.snapshot | {
+        "order_id": o.id,
+        "status": o.status,
+        "created_at": o.created_at,
+    }
+
+
+def advance(o):
+    if o.status not in ("DELIVERED", "CANCELLED"):
+        elapsed = time.time() - o.created_at
+        o.status = next(
+            state
+            for start, state in (
+                (150, "DELIVERED"),
+                (90, "OUT_FOR_DELIVERY"),
+                (45, "PREPARING"),
+                (15, "ACCEPTED"),
+                (-math.inf, "PLACED"),
+            )
+            if elapsed >= start
+        )
+
+
+def tick(db):
+    for o in db.scalars(
+        select(Order)
+        .where(Order.status.not_in(("DELIVERED", "CANCELLED")))
+        .with_for_update(skip_locked=True)
+    ):
+        advance(o)
+
+
+def run(db, user, name, args):
+    """The caller locks the user row and owns the transaction."""
+    try:
+        if name in ("search_restaurants", "get_menu"):
+            return search(db, user.profile, args, name == "get_menu")
+        if name in ("track_order", "cancel_order", "list_orders"):
+            stmt = select(Order).where(Order.owner == user.id).order_by(Order.created_at.desc())
+            if name == "list_orders":
+                return {"orders": [serialize(o) for o in db.scalars(stmt)]}
+            order = db.scalar(stmt.where(Order.id == args.get("order_id")).with_for_update())
+            require(order, "NOT_FOUND", "Order not found.")
+            advance(order)
+            if name == "cancel_order":
+                require(
+                    order.status in ("PLACED", "ACCEPTED"),
+                    "TOO_LATE",
+                    "Cancellation is no longer available.",
+                )
+                order.status = "CANCELLED"
+            return serialize(order)
+        c = db.get(Cart, user.id, with_for_update=True)
+        if c is None:
+            c = Cart(owner=user.id, revision=0, quantities={}, constraints={}, requests={})
+            db.add(c)
+        if name == "add_to_cart":
+            return edit(db, user.profile, c, args)
+        if name == "view_cart":
+            return quote(db, user.profile, c.quantities, c.constraints, c.revision)
+        if name in ("preview_order", "place_order"):
+            return checkout(db, user, c, args, name == "place_order")
+        raise Rejected("INVALID_TOOL", "Unsupported operation.")
+    except Rejected as error:
+        code, message = error.args
+        return {"error": code, "message": message}

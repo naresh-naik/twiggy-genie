@@ -1,10 +1,13 @@
 """Validate the original challenge archive before using its JSON."""
 
+import hashlib
+import json
+import zipfile
 from collections import Counter
-import hashlib, json, zipfile
 from pathlib import Path
 from urllib.request import urlopen
-from .db import Restaurant, Dish, Session
+
+from .db import Dish, Restaurant, Session
 
 archive = Path("1797832421911-twiggy_genie_v1.zip")
 digest = "c05d33d4d9099778d618b759b38c6c995690047e83b50cb12ba56ad35ce5c68f"
