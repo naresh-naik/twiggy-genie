@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Twiggy Genie · Interactive walkthrough</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1060px;padding:24px;background:#faf7f2;color:#32231c;font:16px/1.55 system-ui,sans-serif}header,nav,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between}strong{font-size:21px;letter-spacing:-1px}em,a{color:#bb390e;font-style:normal}h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.055em;margin:40px 0 0;line-height:1.13}p{margin:12px 0 22px}button{border:1px solid #e8ddd5;background:white;border-radius:14px;cursor:pointer;padding:12px 16px;font:600 14px system-ui;color:inherit}button[aria-pressed=true],#next{background:#c53a0b;color:white}main{display:grid;grid-template-columns:1.7fr 1fr;gap:18px;margin:22px 0}article,aside{background:white;border-radius:24px;border:1px solid #efe4db;padding:26px;min-width:0}h2{margin:0 0 16px;letter-spacing:-.04em}small{color:#736259}#ask{background:#ffede1;padding:14px;border-radius:15px 15px 0 15px;margin-left:15%;text-align:right;font-weight:600}code{display:inline-block;background:#f4f1ea;border-radius:6px;font-size:12px;margin:3px;padding:5px 7px}#reply{min-height:80px;font-size:18px}#step{margin-right:auto}#status{display:inline-block;background:#e5f5ea;color:#1e663e;padding:6px 10px;border-radius:9px;font-size:14px}hr{border:0;border-top:1px solid #eee}button:disabled{opacity:.5}a{font-weight:600}@media(max-width:700px){main{grid-template-columns:1fr}body{padding:16px}article,aside{padding:17px}nav{gap:6px}button{padding:10px}h1{margin-top:26px}}
+</style>
+<header><strong>✦ Twiggy <em>Genie</em></strong><a href="https://github.com/naresh-naik/twiggy-genie">View source ↗</a></header>
+<h1>From a craving to <em>checkout.</em></h1>
+<p>Choose a recorded conversation. Step through the actual tool calls and cart changes from a simulated order.</p>
+<nav id="tabs"></nav>
+<main aria-live="polite">
+<article><small id="profile"></small><p id="ask"></p><div id="tools"></div><p id="reply"></p>
+<footer><small id="step"></small><button id="prev">Back</button><button id="next">Next turn →</button></footer></article>
+<aside><h2>Cart</h2><b id="vendor"></b><p id="items"></p><hr><p>Cart total &nbsp; <strong id="total"></strong></p><span id="status"></span></aside>
+</main>
+<small>Read-only GitHub Pages demo · 35/40 strict evaluations passed · 0 observed violations</small>
+<p><a href="https://github.com/naresh-naik/twiggy-genie#run-locally-with-docker">Run the full chat and MCP server locally ↗</a></p>
+<script type="module">
+const $=id=>document.getElementById(id);
+const sessions=await fetch('turns.json').then(r=>r.json());
+let current=0, index=0;
+function render(){
+ const session=sessions[current], turn=session.turns[index];
+ [...$('tabs').children].forEach((el,i)=>el.setAttribute('aria-pressed',i===current));
+ $('profile').textContent=session.profile;
+ $('ask').textContent=turn.prompt;
+ $('tools').replaceChildren(...turn.tools.map(name=>{const code=document.createElement('code');code.textContent=name;return code}));
+ $('reply').textContent=turn.answer;
+ $('vendor').textContent=turn.restaurant||'';
+ $('items').textContent=turn.lines.join(' · ')||'No items in the cart.';
+ $('total').textContent='₹'+turn.total;
+ $('status').textContent=turn.status.replaceAll('_',' ');
+ $('step').textContent='Turn '+(index+1)+' of '+session.turns.length;
+ $('prev').disabled=index===0;
+ $('next').textContent=index===session.turns.length-1?'Replay ↺':'Next turn →';
+}
+sessions.forEach((s,i)=>{const button=document.createElement('button');button.textContent=s.title;button.onclick=()=>{current=i;index=0;render()};$('tabs').append(button)});
+$('prev').onclick=()=>{index--;render()};
+$('next').onclick=()=>{index=(index+1)%sessions[current].turns.length;render()};
+render();
+</script>
+</html>

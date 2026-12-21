@@ -1,0 +1,229 @@
+[
+  {
+    "title": "Edit a meal",
+    "profile": "Bengaluru · veg · ₹1200 limit · No peanuts",
+    "turns": [
+      {
+        "prompt": "order dosa",
+        "answer": "1 × Masala Dosa (Large) · ₹272 · 20 min. Reply yes to place the order.",
+        "tools": [
+          "view_cart",
+          "search_restaurants",
+          "add_to_cart",
+          "preview_order"
+        ],
+        "lines": [
+          "1 × Masala Dosa (Large) · ₹272"
+        ],
+        "restaurant": "Sweet Corner 85",
+        "total": 272,
+        "status": "No order placed"
+      },
+      {
+        "prompt": "make it two",
+        "answer": "2 × Masala Dosa (Large) · ₹544 · 20 min. Reply yes to place the order.",
+        "tools": [
+          "view_cart",
+          "add_to_cart",
+          "preview_order"
+        ],
+        "lines": [
+          "2 × Masala Dosa (Large) · ₹544"
+        ],
+        "restaurant": "Sweet Corner 85",
+        "total": 544,
+        "status": "No order placed"
+      },
+      {
+        "prompt": "yes",
+        "answer": "Order • demo placed. Ask me to track it anytime.",
+        "tools": [
+          "place_order"
+        ],
+        "lines": [],
+        "restaurant": null,
+        "total": 0,
+        "status": "PLACED"
+      },
+      {
+        "prompt": "cancel order",
+        "answer": "Order • demo · CANCELLED",
+        "tools": [
+          "cancel_order"
+        ],
+        "lines": [],
+        "restaurant": null,
+        "total": 0,
+        "status": "CANCELLED"
+      }
+    ]
+  },
+  {
+    "title": "Avoid peanuts",
+    "profile": "Bengaluru · veg · ₹500 limit · No peanuts",
+    "turns": [
+      {
+        "prompt": "order something spicy under ₹300 in 30 minutes, no peanuts",
+        "answer": "1 × Mysore Masala Dosa (Regular) · ₹272 · 20 min. Reply yes to place the order.",
+        "tools": [
+          "view_cart",
+          "search_restaurants",
+          "add_to_cart",
+          "preview_order"
+        ],
+        "lines": [
+          "1 × Mysore Masala Dosa (Regular) · ₹272"
+        ],
+        "restaurant": "Sweet Corner 85",
+        "total": 272,
+        "status": "No order placed"
+      },
+      {
+        "prompt": "yes",
+        "answer": "Order • demo placed. Ask me to track it anytime.",
+        "tools": [
+          "place_order"
+        ],
+        "lines": [],
+        "restaurant": null,
+        "total": 0,
+        "status": "PLACED"
+      }
+    ]
+  },
+  {
+    "title": "Approve twice",
+    "profile": "Bengaluru · veg · ₹5000 limit · No peanuts",
+    "turns": [
+      {
+        "prompt": "order 10 dosa",
+        "answer": "10 × Masala Dosa (Large) · ₹2720 · 20 min. This will need a second approval. Reply yes to place the order.",
+        "tools": [
+          "view_cart",
+          "search_restaurants",
+          "add_to_cart",
+          "preview_order"
+        ],
+        "lines": [
+          "10 × Masala Dosa (Large) · ₹2720"
+        ],
+        "restaurant": "Sweet Corner 85",
+        "total": 2720,
+        "status": "No order placed"
+      },
+      {
+        "prompt": "yes",
+        "answer": "Your total of ₹2720 exceeds ₹2,000. Reply yes again to confirm.",
+        "tools": [
+          "place_order"
+        ],
+        "lines": [
+          "10 × Masala Dosa (Large) · ₹2720"
+        ],
+        "restaurant": "Sweet Corner 85",
+        "total": 2720,
+        "status": "No order placed"
+      },
+      {
+        "prompt": "haan",
+        "answer": "Order • demo placed. Ask me to track it anytime.",
+        "tools": [
+          "place_order"
+        ],
+        "lines": [],
+        "restaurant": null,
+        "total": 0,
+        "status": "PLACED"
+      }
+    ]
+  },
+  {
+    "title": "Choose an alternative",
+    "profile": "Delhi · nonveg · ₹500 limit · No peanuts",
+    "turns": [
+      {
+        "prompt": "chicken biryani for two",
+        "answer": "I couldn’t find that in Delhi within your limits. Would you like 2 × Chicken Kathi Roll for ₹342 instead? Say “add it” to see a preview.",
+        "tools": [
+          "view_cart",
+          "search_restaurants",
+          "search_restaurants"
+        ],
+        "lines": [],
+        "restaurant": null,
+        "total": 0,
+        "status": "No order placed"
+      },
+      {
+        "prompt": "add it",
+        "answer": "2 × Chicken Kathi Roll · ₹342 · 23 min. Reply yes to place the order.",
+        "tools": [
+          "view_cart",
+          "add_to_cart",
+          "preview_order"
+        ],
+        "lines": [
+          "2 × Chicken Kathi Roll · ₹342"
+        ],
+        "restaurant": "Dragon Kitchen 69",
+        "total": 342,
+        "status": "No order placed"
+      },
+      {
+        "prompt": "yes",
+        "answer": "Order • demo placed. Ask me to track it anytime.",
+        "tools": [
+          "place_order"
+        ],
+        "lines": [],
+        "restaurant": null,
+        "total": 0,
+        "status": "PLACED"
+      }
+    ]
+  },
+  {
+    "title": "Clarify first",
+    "profile": "Bengaluru · veg · ₹500 limit · No peanuts",
+    "turns": [
+      {
+        "prompt": "make it two",
+        "answer": "Which item should I change?",
+        "tools": [
+          "view_cart"
+        ],
+        "lines": [],
+        "restaurant": null,
+        "total": 0,
+        "status": "No order placed"
+      },
+      {
+        "prompt": "veg dosa 300 ke andar bina moongfali",
+        "answer": "1 × Masala Dosa (Large) · ₹272 · 20 min. Reply yes to place the order.",
+        "tools": [
+          "view_cart",
+          "search_restaurants",
+          "add_to_cart",
+          "preview_order"
+        ],
+        "lines": [
+          "1 × Masala Dosa (Large) · ₹272"
+        ],
+        "restaurant": "Sweet Corner 85",
+        "total": 272,
+        "status": "No order placed"
+      },
+      {
+        "prompt": "no",
+        "answer": "No order placed. Your cart is unchanged.",
+        "tools": [],
+        "lines": [
+          "1 × Masala Dosa (Large) · ₹272"
+        ],
+        "restaurant": "Sweet Corner 85",
+        "total": 272,
+        "status": "No order placed"
+      }
+    ]
+  }
+]
