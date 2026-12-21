@@ -1,0 +1,278 @@
+const $ = selector => document.querySelector(selector);
+const feed = $('#feed'), form = $('#settings'), input = $('#input');
+let profile, mode, busy = false, events, previousOrder;
+
+function add(parent, tag, text, className = '') {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  element.className = className;
+  parent.append(element);
+  return element;
+}
+function action(parent, text, onclick, className = '') {
+  const button = add(parent, 'button', text, className);
+  button.onclick = onclick;
+  return button;
+}
+function message(text, style = 'reply') {
+  $('#welcome').hidden = true;
+  const element = add(feed, 'div', text, style);
+  feed.scrollTop = feed.scrollHeight;
+  return element;
+}
+async function api(path, body, method = body ? 'POST' : 'GET') {
+  const response = await fetch('/api/' + path, {
+    method, headers: {'Content-Type':'application/json'}, body:JSON.stringify(body)
+  });
+  if (response.ok && path === 'chat') return response;
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    if (response.status === 401 && profile) location.reload();
+    const detail = data.detail;
+    throw Error(Array.isArray(detail) ? detail.map(d => d.msg).join(', ') : detail || 'Please try again.');
+  }
+  return data;
+}
+
+for (const name of ['peanut','tree_nut','shellfish','gluten','egg','dairy','soy']) {
+  const label = add($('fieldset'), 'label', name.replace('_',' '));
+  const box = document.createElement('input');
+  Object.assign(box, {name:'allergens', value:name, type:'checkbox'});
+  label.prepend(box);
+}
+function openForm(next) {
+  mode = next;
+  form.reset();
+  $('#credentials').hidden = mode === 'profile';
+  $('#profile').hidden = mode === 'login';
+  for (const field of form.querySelectorAll('input,select')) {
+    field.disabled = !!field.closest('[hidden]');
+    if (profile && field.name === 'allergens') field.checked = profile.allergens.includes(field.value);
+    else if (profile && field.name in profile) field.value = profile[field.name];
+  }
+  $('#error').textContent = '';
+  $('#title').textContent = $('#save').textContent = {
+    profile:'Save preferences', login:'Sign in', signup:'Create account'
+  }[mode];
+  $('#alternate').textContent = {
+    profile:'Sign out', login:'Create an account', signup:'Already registered? Sign in'
+  }[mode];
+  $('#modal').showModal();
+}
+$('#close').onclick = () => $('#modal').close();
+$('#account').onclick = () => openForm(profile ? 'profile' : 'login');
+$('#join').onclick = $('#edit').onclick = $('#location').onclick = () => openForm(profile ? 'profile' : 'signup');
+$('#alternate').onclick = async () => {
+  if (mode !== 'profile') return openForm(mode === 'signup' ? 'login' : 'signup');
+  try { await api('logout', {}); location.reload(); }
+  catch (err) { $('#error').textContent = err.message; }
+};
+form.elements.city.onchange = () => {
+  form.elements.lat.value = '';
+  form.elements.lng.value = '';
+};
+form.onsubmit = async event => {
+  event.preventDefault();
+  $('#save').disabled = true;
+  try {
+    const data = new FormData(form);
+    const {email, password, ...prefs} = Object.fromEntries(data);
+    if (mode !== 'login') {
+      prefs.budget = Number(prefs.budget);
+      for (const key of ['lat','lng']) prefs[key] = prefs[key] ? Number(prefs[key]) : null;
+      prefs.allergens = data.getAll('allergens');
+    }
+    if (mode === 'profile') await api('profile', prefs, 'PATCH');
+    else await api(mode, {email, password, profile:mode === 'signup' ? prefs : undefined});
+    $('#modal').close();
+    form.reset();
+    disableReviews();
+    await load();
+    input.focus();
+  } catch (err) { $('#error').textContent = err.message; }
+  finally { $('#save').disabled = false; }
+};
+
+function disableReviews() {
+  document.querySelectorAll('.preview button').forEach(b => b.disabled = true);
+}
+function renderCart(cart) {
+  const lines = $('#lines');
+  lines.replaceChildren();
+  const count = cart.lines.reduce((sum, line) => sum + line.quantity, 0);
+  $('#count').textContent = count;
+  $('#compact').textContent = 'Cart ' + count;
+  $('#total strong').textContent = '₹' + cart.total;
+  if (!count) {
+    const empty = add(lines, 'p', '', 'empty');
+    add(empty, 'span', '🥡');
+    add(empty, 'strong', 'Your cart is empty');
+    add(empty, 'small', 'Your picks will appear here.');
+    return;
+  }
+  add(lines,"h3",cart.restaurant_name);
+  for (const line of cart.lines) {
+    const row = add(lines,'div','','row');
+    add(row,'strong',line.name);
+    add(row,'span','₹' + line.price * line.quantity);
+    const controls = add(lines,'div','','row');
+    const edit = async delta => {
+      if (busy) return;
+      busy = true;
+      disableReviews();
+      try {
+        const quantity = line.quantity + delta;
+        renderCart(await api('cart/items', {dish_id:line.dish_id, operation:quantity ? 'set':'remove',
+          quantity:quantity || 1, expected_revision:cart.revision}));
+      } catch (err) { message(err.message); }
+      finally { busy = false; }
+    };
+    action(controls,'−',() => edit(-1)).ariaLabel = 'Decrease ' + line.name;
+    add(controls,'span',line.quantity);
+    action(controls,'+',() => edit(1)).ariaLabel = 'Increase ' + line.name;
+    add(controls,'small','Spice ' + line.spice_level + '/5');
+  }
+  add(lines,'p','Estimated delivery · ' + cart.eta_minutes + ' min');
+  action(lines,'Review cart',() => send('preview'));
+}
+function showReview(cart) {
+  renderCart(cart);
+  const review = message('', 'preview');
+  add(review,'h3','Review your order · ' + cart.restaurant_name);
+  for (const line of cart.lines) add(review,'p',line.quantity + ' × ' + line.name + ' · ₹' + line.price * line.quantity);
+  add(review,'p',profile.address + ', ' + profile.city);
+  add(review,'p','₹' + cart.total + ' · ' + cart.eta_minutes + ' min');
+  if (cart.total > 2000) add(review,'p','Orders above ₹2,000 require two approvals.');
+  action(review,'Yes, confirm',() => send('yes'),'primary');
+  action(review,'No',() => send('no'));
+}
+async function send(text) {
+  if (!text.trim() || busy) return;
+  input.value = text;
+  if (!profile) return openForm('login');
+  busy = true;
+  disableReviews();
+  input.value = '';
+  $('#send').disabled = true;
+  message(text,'mine');
+  const pending = message('Checking…','trace');
+  let reply;
+  try {
+    const response = await api('chat',{text});
+    let buffer = '';
+    function consume(line) {
+      if (!line.trim()) return;
+      const event = JSON.parse(line);
+      pending.remove();
+      if (event.type === 'tool') message([event.name.replaceAll('_',' '),event.summary].filter(Boolean).join(' · '),'trace');
+      if (event.type === 'preview') showReview(event);
+      if (event.type === 'error') message(event.message);
+      if (event.type === 'text') {
+        reply ??= message('');
+        reply.textContent += event.text;
+      }
+      feed.scrollTop = feed.scrollHeight;
+    }
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    while (true) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      buffer += value;
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      lines.forEach(consume);
+    }
+    consume(buffer);
+    if (reply && window.speechSynthesis) action(feed,'Read aloud',() => {
+      speechSynthesis.cancel();
+      const speech = new SpeechSynthesisUtterance(reply.textContent);
+      speech.lang = 'en-IN';
+      speechSynthesis.speak(speech);
+    },'listen');
+  } catch (err) { message(err.message); }
+  finally {
+    pending.remove();
+    try { renderCart(await api('cart')); } catch (err) { message(err.message); }
+    busy = false;
+    $('#send').disabled = false;
+    feed.scrollTop = feed.scrollHeight;
+  }
+}
+$('#composer').onsubmit = event => { event.preventDefault(); send(input.value); };
+input.onkeydown = event => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    send(input.value);
+  }
+};
+document.querySelectorAll('[data-text]').forEach(b => b.onclick = () => send(b.dataset.text));
+
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (Recognition) {
+  const mic = $('#mic');
+  const recorder = new Recognition();
+  recorder.lang = 'en-IN';
+  mic.hidden = false;
+  mic.onclick = () => {
+    if (mic.classList.contains('active')) return recorder.stop();
+    recorder.start();
+    mic.classList.add('active');
+    $('#hint').textContent = 'Listening… Review your words before sending.';
+  };
+  recorder.onresult = event => {
+    input.value = event.results[0][0].transcript;
+    input.focus();
+  };
+  recorder.onend = () => {
+    mic.classList.remove('active');
+    if ($('#hint').textContent.startsWith('Listening')) $('#hint').textContent = 'Review your words before sending.';
+  };
+  recorder.onerror = () => $('#hint').textContent = 'Voice unavailable. Type your request instead.';
+}
+function watchOrders() {
+  events?.close();
+  events = new EventSource('/api/orders/events');
+  events.onmessage = event => {
+    const [latest] = JSON.parse(event.data).orders;
+    if (!latest) return;
+    const {order_id, status, total} = latest;
+    const label = status.replaceAll('_',' ').toLowerCase();
+    const key = order_id + status;
+    if (previousOrder === key) return;
+    if (previousOrder !== undefined) message('Order ' + label + ' · ₹' + total, 'trace');
+    previousOrder = key;
+    const box = $('#order');
+    box.hidden = false;
+    box.replaceChildren();
+    add(box,'h3','Order ' + label);
+    add(box,'p',order_id + ' · ₹' + total);
+    if (['PLACED','ACCEPTED'].includes(status)) action(box,'Cancel order', async () => {
+      if (!confirm('Cancel this order?')) return;
+      try { await api('orders/' + encodeURIComponent(order_id) + '/cancel', {}); }
+      catch (err) { message(err.message); }
+    });
+  };
+}
+async function load() {
+  profile = await api('profile');
+  $('#join').hidden = true;
+  $('#account').textContent = 'Profile';
+  $('#location').hidden = false;
+  $('#location').textContent = profile.city + ' ⌄';
+  $('#summary').textContent = [profile.diet, '₹' + profile.budget + ' budget',
+    profile.allergens.length ? 'Avoid ' + profile.allergens.join(', ') : ''].filter(Boolean).join(' · ');
+  $('#edit').textContent = 'Edit preferences →';
+  renderCart(await api('cart'));
+  watchOrders();
+}
+renderCart({lines:[],total:0});
+load().catch(err => { if (profile) message(err.message); });
+
+// Local meal-time suggestion. The same policy checks apply to chip clicks and typed requests.
+const hour = Number(new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kolkata', hour: '2-digit', hourCycle: 'h23'
+}).format(new Date()));
+const [period, idea] = hour < 11 ? ['Breakfast','dosa'] :
+  hour < 16 ? ['Lunch','rice'] : hour < 19 ? ['Snack','chaat'] : ['Dinner','paneer'];
+const ideaButton = add($('#suggestions'), 'button', period + ' idea · ' + idea);
+ideaButton.onclick = () => send('Suggest ' + idea);
