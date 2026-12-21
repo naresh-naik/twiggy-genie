@@ -1,0 +1,9 @@
+*
+!requirements.txt
+!alembic.ini
+!migrations/
+!twiggy/
+!static/
+!1797832421911-twiggy_genie_v1.zip
+**/._*
+**/__pycache__/
