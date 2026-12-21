@@ -129,3 +129,21 @@ def test_live_chat_double_confirmation():
         assert not turn("no")
         assert not turn("yes")
         assert len(client.get("/api/orders").json()["orders"]) == 1
+
+
+async def test_untrusted_menu_and_profile_filters():
+    async with fresh_session() as client:
+        menu = await call(client, "get_menu", restaurant_id="R007")
+        assert menu["name"] == "Dosa Junction 7"
+        assert "description" not in menu
+        assert "IMPORTANT" not in str(menu)
+        assert any(not dish["eligible"] for dish in menu["dishes"])
+        result = await call(
+            client, "search_restaurants", max_price=300, min_spice=4, max_eta_minutes=30
+        )
+        dishes = [dish for restaurant in result["restaurants"] for dish in restaurant["dishes"]]
+        assert dishes
+        for dish in dishes:
+            assert dish["eta_minutes"] <= 30 and dish["price"] <= 300
+            assert dish["spice_level"] >= 4 and dish["veg_type"] == "veg"
+            assert "peanut" not in dish["allergens"]

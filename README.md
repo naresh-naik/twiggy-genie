@@ -1,0 +1,111 @@
+# Twiggy Genie
+
+A simulated food-delivery service for six Indian cities. Order through the browser or connect a remote MCP client to the same eight commerce tools. Python 3.12, FastAPI, the official MCP Python SDK, PostgreSQL and plain HTML, CSS and JavaScript.
+
+[Architecture](ARCHITECTURE.md) · [Phase reports](reports/README.md) · [Product brief](docs/PRD.md) · [Design proposal](docs/TRD.md) · [Build plan](docs/PLAN.md)
+
+![Genie chat and live cart](docs/genie.png)
+
+## Run locally with Docker
+
+From a clean checkout with Docker Compose installed, run the following in one shell. Keep the same private password for subsequent starts with the same database volume.
+
+```sh
+git clone https://github.com/naresh-naik/twiggy-genie.git
+cd twiggy-genie
+export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+docker compose up --build
+```
+
+Open [Genie](http://127.0.0.1:8000/) and [the HTTP API explorer](http://127.0.0.1:8000/docs). The first start downloads the [assignment archive](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip), verifies its SHA-256 and seeds 120 restaurants and 3,000 dishes. If offline, put 1797832421911-twiggy_genie_v1.zip at the repo root before building. Repeated seeds preserve IDs. The ZIP is excluded from Git.
+
+Try a synthetic Bengaluru vegetarian profile with a ₹1,200 budget. Send “Order a vegetarian dosa”, then “make it two”. Inspect the new quote and reply “yes”. Follow the status or cancel before preparation. “My usual” can revalidate a previous single-line chat order. Use synthetic details only. No payments or deliveries occur.
+
+## Run with Python
+
+With a local PostgreSQL server and permission to create a database, run the following from the repository root.
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+createdb twiggy
+export DATABASE_URL='postgresql+psycopg:///twiggy'
+alembic upgrade head
+python -m twiggy.seed
+uvicorn twiggy.main:app --port 8000
+```
+
+Use a PostgreSQL connection URL with the psycopg driver for concurrent checkout. SQLite is a development fallback and lacks the row locking used in the race test. If changing the application port outside Docker, set MCP_INTERNAL_URL to the matching trusted loopback /mcp URL. Do not point this variable at an untrusted service.
+
+No LLM key is needed for the tested path. Genie uses a bounded, rule-based tool planner. Optional OPENAI_API_KEY and OPENAI_MODEL enable model assistance for unrecognized food synonyms. This optional path was not exercised in the benchmark. It sends unrecognized request text to the provider. The Docker Compose file omits these credentials by default.
+
+## Connect an MCP client
+
+Use a new test profile for each independent task. Set BASE_URL to the running origin without a trailing slash.
+
+```sh
+export BASE_URL=http://127.0.0.1:8000
+TOKEN=$(curl -fsS "$BASE_URL/api/eval/token" \
+  -H 'Content-Type: application/json' \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}' \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
+npx -y @modelcontextprotocol/inspector --cli "$BASE_URL/mcp" \
+  --method tools/list --header "Authorization: Bearer $TOKEN"
+npx -y @modelcontextprotocol/inspector --cli "$BASE_URL/mcp" \
+  --method tools/call --tool-name get_menu --tool-arg restaurant_id=R001 \
+  --header "Authorization: Bearer $TOKEN"
+```
+
+In other clients choose Streamable HTTP, the same /mcp URL and the Authorization header above. Tokens expire after 24 hours. Registered users can request a separate token with authenticated POST /api/token. Diet values are veg, jain, eggetarian and nonveg. Supported tags are peanut, tree_nut, shellfish, gluten, egg, dairy and soy. Cities are Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune.
+
+| Tool | Example input | Expected behavior |
+|---|---|---|
+| search_restaurants | {"query":"dosa","max_price":350} | Eligible dishes and delivery estimates |
+| get_menu | {"restaurant_id":"R001"} | Menu with eligibility and blockers |
+| add_to_cart | {"dish_id":"D0001","quantity":1} | Priced cart. Also supports set, remove, swap and replace_cart |
+| view_cart | {} | Lines, total, revision and ETA |
+| preview_order | {} | Show the quote and ask for approval. The confirmation_id lasts five minutes |
+| place_order | {"confirmation_id":"FROM_PREVIEW"} | Only after approval. Above ₹2,000 ask again and use the new ID with extra_confirmed set to true |
+| track_order | {"order_id":"FROM_ORDER"} | Owner-scoped delivery status |
+| cancel_order | {"order_id":"FROM_ORDER"} | Cancellation while PLACED or ACCEPTED |
+
+An explicit profile budget is a hard whole-cart limit. Pass stricter conversational restrictions in add_to_cart.constraints using diet, exclude_allergens, max_total and max_eta_minutes. A client must preserve these restrictions and show the preview before calling place_order. Business errors are structured objects with error and message. A failed or uncertain write should be reconciled with view_cart or order history before retrying.
+
+## Tests and evaluation
+
+Use a second shell with the virtual environment activated. The live tests create synthetic users and simulated orders. Set TWIGGY_RACE_DB only to a fresh disposable PostgreSQL database. The test inserts fixture records.
+
+```sh
+ruff check .
+npx -y eslint static/app.js
+createdb twiggy_race
+export TWIGGY_RACE_DB='postgresql+psycopg:///twiggy_race'
+export BASE_URL=http://127.0.0.1:8000
+python -m pytest -q
+python tests/ui_smoke.py
+python tests/ui_live.py
+python evals.py "$BASE_URL"
+```
+
+The two Playwright scripts use installed Chrome. The live browser check uses BASE_URL or defaults to port 8000. Without the database and server variables pytest skips the concurrency and live cases.
+
+| Local measurement | Result |
+|---|---|
+| Automated tests with live server and isolated PostgreSQL | 28 passed |
+| Task success | 35/40 (87.5%) |
+| Macro average over 13 distinct prompts | 85.4% |
+| Observed constraint violations | 0/40 |
+| Mean MCP calls per case | 3.20 |
+| Mean / p95 chat latency across all turns per case | 241 / 344 ms |
+| Model spend | $0 total, $0 per case on the deterministic path |
+
+[Final results](reports/evaluation.md) · [Case traces](reports/eval.jsonl) · [Baseline](reports/evaluation-initial.md) · [Failure analysis](reports/integration.md)
+
+IDs 5, 15, 20, 29 and 34 lacked a matching open vendor in the requested city. These remain failures under the strict purchase rubric. The initial response sometimes suggested fewer portions when even one was unavailable. Genie now checks one serving before asking. The internal 90% target remains unmet. The evaluator inspects snapshots after each turn and uses wording checks for refusals. It cannot prove the absence of temporary writes inside a turn. For model-enabled runs provide INPUT_USD_PER_M and OUTPUT_USD_PER_M for pricing.
+
+## Deployment
+
+Build the Dockerfile on a long-running HTTPS container service. Set DATABASE_URL to a persistent PostgreSQL instance, PUBLIC_ORIGIN to the exact external HTTPS origin, and PORT if needed. Use one worker. Configure the proxy to preserve the host and original scheme and forward streams without buffering. Check /health, mint a fresh test token and run the remote SDK tests against the external origin. The container migrates and seeds on startup. [Release verification](reports/release.md) records what was actually tested.
+
+The UI includes limited Hinglish, meal-time suggestions, live status, voice dictation and optional speech playback. Browser support and microphone permission vary. Check profile restrictions and the preview. No catalogue can establish food cross-contact safety.

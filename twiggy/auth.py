@@ -1,4 +1,5 @@
 import hashlib
+import os
 import secrets
 import time
 from typing import Literal
@@ -103,7 +104,8 @@ def signed_in(db, user, request, response):
         issue(db, user),
         max_age=86400,
         httponly=True,
-        secure=request.url.scheme == "https",
+        secure=request.url.scheme == "https"
+        or os.getenv("PUBLIC_ORIGIN", "").startswith("https://"),
         samesite="strict",
     )
     return user.profile

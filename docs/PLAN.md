@@ -1,6 +1,6 @@
 # Twiggy Genie | Phased build plan
 
-**Current state** — Phase 0 planning only. Implementation starts after review. Read the [PRD](PRD.md) for user behavior and the [TRD](TRD.md) for contracts and proposed defaults.
+**Original plan** — See the [phase reports](../reports/README.md) for actual outcomes, deviations and release status. Read the [PRD](PRD.md) for user behavior and the [TRD](TRD.md) for contracts and proposed defaults.
 
 ## Sequence and exit gates
 

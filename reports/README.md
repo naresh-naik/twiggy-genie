@@ -1,0 +1,17 @@
+# Phase reports and decisions
+
+Each linked entry contains its working prompt, approach, evidence and decision. The workstreams shared contracts and ran in parallel. These are review gates, not a claim that each file was created sequentially.
+
+| Phase | Record | Decision |
+|---|---|---|
+| 0 · Scope | [Dataset and design review](00-01.md) | Proceed with revised UI stack |
+| 1 · Foundation | [Environment and seed](00-01.md) and [migration diagnosis](integration.md) | PostgreSQL verified |
+| 2 · Identity and discovery | [Authentication](integration.md) and [policy](commerce.md) | Live isolation passed |
+| 3 · Commerce | [Checkout and simulation](commerce.md) | Concurrency, replay, expiry and boundary checks passed |
+| 4 · MCP | [Protocol and real clients](integration.md) | Eight typed tools exercised |
+| 5 · Genie | [Planner](genie.md) and [Chrome journeys](ui.md) | Grouped exclusions fixed and browser flow passed |
+| 6 · Evals | [Initial run](evaluation-initial.md), [diagnosis](integration.md) and [retest](evaluation.md) | 35/40. Demo only, target missed |
+| 7 · Enhancements | [Language and memory](genie.md), [voice](ui.md) and [integration](integration.md) | Partial bonus scope, device audio unverified |
+| 8 · Release | [Packaging and remote access](release.md) | See release limits before submission |
+
+For the walkthrough, start with the two-approval transaction in [architecture](../ARCHITECTURE.md), demonstrate an ambiguous “make it two” with an empty cart, then compare case 15 in [the first trace](initial.jsonl) and [the second trace](eval.jsonl).

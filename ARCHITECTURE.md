@@ -1,0 +1,41 @@
+# Twiggy Genie architecture
+
+The [technical plan](docs/TRD.md) describes the original proposal. This document describes the implementation.
+
+```text
+HTML / CSS / JavaScript
+  ├─ POST /api/chat ── Genie ── Python MCP client ──┐
+  │    ↑ NDJSON tool, preview, text, done          │
+  │                          External client ─────┤
+  │                                               ▼
+  │                             /mcp Streamable HTTP → Pydantic contracts
+  │                                                       │
+  ├─ /api/cart and /api/orders ────────────────────────────┤
+  │                                                       ▼
+  │                                commerce.run → SQLAlchemy → PostgreSQL
+  └─ /api/orders/events ← owner-scoped SSE snapshots ← order simulator
+```
+
+## What owns each decision
+
+- [auth.py](twiggy/auth.py) stores Argon2 password hashes and SHA-256 digests of random bearer sessions. A signed-in browser uses a same-site HttpOnly cookie. The transport requires an explicit bearer header. Each token expires after 24 hours. Logout revokes the presented session. Profile changes increment a revision and clear chat memory.
+- [tools.py](twiggy/tools.py) registers input schemas and typed result or error schemas on the official Python SDK. Its low-level Server exposes exactly the eight assignment tools. An invalid argument fails protocol validation. Business rejections are structured results with error and message. No tool accepts a user ID or a price supplied by the caller.
+- [commerce.py](twiggy/commerce.py) owns search, cart validation and purchases. It filters one city's small menu in memory after loading candidate restaurant IDs and indexed dish rows. It returns only allowlisted restaurant fields. Descriptions never enter the agent. Menu flags explain ineligibility. A dish must match all active filters together.
+- [genie.py](twiggy/genie.py) resolves common English and Hinglish requests, references and quantities. An optional model may map unfamiliar phrases to an allowlisted food. Only code invokes tools. A missing item reference triggers one question. A failed search leaves the cart untouched. Replies stream in chunks after planning. The UI renders untrusted strings through textContent.
+- [main.py](twiggy/main.py) binds routes, limits requests, serializes chat turns per account within one worker, schedules the simulator and opens a real MCP connection per turn. Credentials stay out of chat events. Use a trusted internal URL because Genie forwards the current user's token to it.
+
+## Why a confirmation belongs in code
+
+A model instruction cannot make a network retry atomic. The checkout transaction locks the user and cart, verifies a random proof against a digest and expiry, rechecks catalogue policy, and compares a fingerprint of current quote, address and profile revision. At most one active proof exists per cart. A preview supersedes the previous one. Edits invalidate it. The ordinary path commits an immutable order snapshot and clears the cart and proof in the same transaction. A concurrent replay sees no valid proof.
+
+Above ₹2,000 the first approval only creates a fresh second challenge. A second affirmative must supply that new ID and extra_confirmed=true. The second challenge also expires after five minutes. Genie keeps its pending ID in private user state so it survives turns. It never accepts an ID from chat text. External clients must present the user's preview and collect consent themselves. The server can verify the proof sequence, not whether a human saw another client's screen.
+
+## Storage and tradeoffs
+
+User profiles, conversation state, catalogue attributes, cart quantities and frozen order lines use JSON columns. Keys, owners, status, timestamps and sessions are relational. Whole rupees match the dataset. Quantities prepare in parallel. ETA is the longest preparation time plus rounded-up Haversine travel at 20 km/h. An optional pin overrides the fixed city center. The address string is not geocoded. No taxes, delivery fees, payment calls or real deliveries occur.
+
+The simulator uses elapsed time since placement. It transitions at 15, 45, 90 and 150 seconds. PLACED and ACCEPTED permit cancellation. Restarting catches up from stored placement times. The SSE route checks the current user's orders every two seconds and sends changed snapshots. Reconnection refreshes current state without historical event replay. If the first SSE payload takes longer than 4.5 seconds, the browser switches to an authenticated snapshot every three seconds.
+
+## Operating limits
+
+One application worker keeps the in-memory chat locks and rate limits consistent. PostgreSQL row locks protect commerce independently. Scaling requires shared chat sequencing and throttling. Use TLS, a trusted proxy, database backups, secret management and a retention job before serving real customers. Test identities persist after tokens expire. The sample data cannot establish cross-contact safety. Unsupported allergy wording, ambiguous preferences and multi-item requests can exceed the parser's coverage. Store restrictions in the profile and inspect the quote. No external LLM receives catalogue descriptions, approval IDs or account credentials. If optional inference is enabled, unrecognized user text may go to the configured provider.

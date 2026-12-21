@@ -1,6 +1,6 @@
 const $ = selector => document.querySelector(selector);
 const feed = $('#feed'), form = $('#settings'), input = $('#input');
-let profile, mode, busy = false, events, previousOrder;
+let profile, mode, busy = false, events, previousOrder, fallback;
 
 function add(parent, tag, text, className = '') {
   const element = document.createElement(tag);
@@ -232,8 +232,27 @@ if (Recognition) {
 function watchOrders() {
   events?.close();
   events = new EventSource('/api/orders/events');
-  events.onmessage = event => {
-    const [latest] = JSON.parse(event.data).orders;
+  // A buffering proxy can hold an SSE response indefinitely. Fall back to snapshots.
+  clearTimeout(fallback);
+  const stream = events;
+  async function poll() {
+    if (stream !== events) return;
+    stream.close();
+    try {
+      const snapshot = await api('orders');
+      if (stream === events) renderStatus(snapshot);
+    } catch {
+      // Reconnect on the next tick. Authentication failures already redirect.
+    }
+    if (stream === events) fallback = setTimeout(poll, 3000);
+  }
+  fallback = setTimeout(poll, 4500);
+  stream.onmessage = event => {
+    clearTimeout(fallback);
+    renderStatus(JSON.parse(event.data));
+  };
+  function renderStatus({orders}) {
+    const [latest] = orders;
     if (!latest) return;
     const {order_id, status, total} = latest;
     const label = status.replaceAll('_',' ').toLowerCase();

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise a new simulated order against the running local service."""
 
+import os
 import secrets
 
 from playwright.sync_api import expect, sync_playwright
@@ -12,7 +13,7 @@ def run():
         page = browser.new_page(viewport={"width": 1280, "height": 800})
         errors = []
         page.on("pageerror", lambda err: errors.append(str(err)))
-        page.goto("http://127.0.0.1:8000/")
+        page.goto(os.getenv("BASE_URL", "http://127.0.0.1:8000") + "/")
         page.click("#join")
         page.fill("[name=email]", secrets.token_hex(10) + "@example.invalid")
         page.fill("[name=password]", secrets.token_urlsafe(20))
