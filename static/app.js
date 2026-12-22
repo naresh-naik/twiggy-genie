@@ -190,12 +190,10 @@ async function send(text) {
       lines.forEach(consume);
     }
     consume(buffer);
-    if (reply && window.speechSynthesis) action(feed,'Read aloud',() => {
-      speechSynthesis.cancel();
-      const speech = new SpeechSynthesisUtterance(reply.textContent);
-      speech.lang = 'en-IN';
-      speechSynthesis.speak(speech);
-    },'listen');
+    if (reply && window.speechSynthesis) {
+      action(feed,'Read aloud',() => speak(reply.textContent),'listen');
+      if ($('#autoSpeak').checked) speak(reply.textContent);
+    }
   } catch (err) { message(err.message); }
   finally {
     pending.remove();
@@ -214,15 +212,37 @@ input.onkeydown = event => {
 };
 document.querySelectorAll('[data-text]').forEach(b => b.onclick = () => send(b.dataset.text));
 
+const quiet = $('#quiet');
+function silence() {
+  window.speechSynthesis?.cancel();
+  quiet.hidden = true;
+}
+function speak(text) {
+  if ($('#mic').classList.contains('active')) return;
+  silence();
+  const speech = new SpeechSynthesisUtterance(text);
+  speech.lang = 'en-IN';
+  quiet.hidden = false;
+  speech.onend = speech.onerror = () => {
+    if (!speechSynthesis.speaking) quiet.hidden = true;
+  };
+  speechSynthesis.speak(speech);
+}
+quiet.onclick = silence;
+$('#audioLabel').hidden = !window.speechSynthesis;
+$('#autoSpeak').onchange = silence;
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (Recognition) {
   const mic = $('#mic');
   const recorder = new Recognition();
-  recorder.lang = 'en-IN';
+  $('#language').hidden = false;
   mic.hidden = false;
   mic.onclick = () => {
     if (mic.classList.contains('active')) return recorder.stop();
-    recorder.start();
+    silence();
+    recorder.lang = $('#language').value;
+    try { recorder.start(); }
+    catch { $('#hint').textContent = 'Could not start dictation. Check microphone access.'; return; }
     mic.classList.add('active');
     $('#hint').textContent = 'Listening… Review your words before sending.';
   };
@@ -234,7 +254,12 @@ if (Recognition) {
     mic.classList.remove('active');
     if ($('#hint').textContent.startsWith('Listening')) $('#hint').textContent = 'Review your words before sending.';
   };
-  recorder.onerror = () => $('#hint').textContent = 'Voice unavailable. Type your request instead.';
+  recorder.onerror = event => {
+    mic.classList.remove('active');
+    $('#hint').textContent = event.error === 'not-allowed'
+      ? 'Microphone blocked. Allow access in browser settings or type your request.'
+      : 'Voice unavailable. Type your request instead.';
+  };
 }
 function watchOrders() {
   events?.close();
@@ -306,13 +331,22 @@ load().catch(err => {
 });
 
 // Local meal-time suggestion. The same policy checks apply to chip clicks and typed requests.
-const hour = Number(new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Kolkata', hour: '2-digit', hourCycle: 'h23'
-}).format(new Date()));
-const [period, idea] = hour < 11 ? ['Breakfast','dosa'] :
-  hour < 16 ? ['Lunch','rice'] : hour < 19 ? ['Snack','chaat'] : ['Dinner','paneer'];
-const ideaButton = add($('#suggestions'), 'button', period + ' idea · ' + idea);
-ideaButton.onclick = () => send('Suggest ' + idea);
+const ideaButton = add($('#suggestions'), 'button', '');
+function refreshIdea(now = new Date()) {
+  const hour = Number(new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata', hour: '2-digit', hourCycle: 'h23'
+  }).format(now));
+  const [period, ideas] = hour < 5 ? ['Late night',['khichdi','roll']] :
+    hour < 11 ? ['Breakfast',['dosa','idli','upma']] :
+    hour < 16 ? ['Lunch',['rice','thali','biryani']] :
+    hour < 19 ? ['Snack',['chaat','vada pav','roll']] : ['Dinner',['paneer','thali','khichdi']];
+  const idea = ideas[hour % ideas.length];
+  ideaButton.textContent = period + ' idea · ' + idea;
+  ideaButton.onclick = () => send('Suggest ' + idea);
+}
+refreshIdea();
+document.addEventListener("visibilitychange", () => refreshIdea());
+setInterval(() => refreshIdea(), 60000);
 
 // A share token lives only in this tab. Never send it in a URL or store it on disk.
 const shareStatus = $('#shareStatus');
@@ -381,11 +415,17 @@ async function openMenu(notice = '') {
       add(info, 'strong', dish.name + ' · ₹' + dish.price);
       add(info, 'small', dish.veg_type + ' · Spice ' + dish.spice_level + '/5');
       if (dish.allergens.length) add(info, 'small', 'Contains ' + dish.allergens.join(', '));
+      const qty = add(row, 'select', '', 'guestQty');
+      qty.setAttribute('aria-label', 'Quantity of ' + dish.name);
+      for (let n = 1; n <= dish.max_quantity; n++) {
+        add(qty, 'option', n + ' × ₹' + dish.price + ' = ₹' + n * dish.price).value = n;
+      }
       action(row, 'Add', async () => {
+        const quantity = Number(qty.value);
         for (const button of dialog.querySelectorAll('#menu button,#retry')) button.disabled = true;
         try {
-          await api('groups/add', {token:inviteToken,dish_id:dish.dish_id,quantity:1,revision:data.revision});
-          if (inviteToken) await openMenu('Added ' + dish.name + ' to the group cart.');
+          await api('groups/add', {token:inviteToken,dish_id:dish.dish_id,quantity,revision:data.revision});
+          if (inviteToken) await openMenu('Added ' + quantity + ' × ' + dish.name + ' to the group cart.');
         } catch (err) {
           feedback.textContent = err.message + ' Refresh the menu to try again.';
           $('#retry').disabled = false;

@@ -107,3 +107,10 @@ details{margin-top:12px;font-size:14px}summary{cursor:pointer}
 #menu .row{border-top:var(--border);padding-top:10px;margin-top:10px}
 #menu small{display:block}
 #suggestions button:last-child{grid-column:1/-1;justify-content:center;background:#fff7ed}
+#voiceBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0}
+#voiceBar :is(label,select,input,button){font-size:12px;width:auto;margin:0}
+#voiceBar select,#quiet,.guestQty{padding:5px 7px;border-radius:9px}
+#autoSpeak{display:inline;vertical-align:middle;accent-color:#bf4318}
+#menu .row{flex-wrap:wrap;gap:8px}
+#menu .row>div{flex:1 1 145px}
+.guestQty{width:auto;max-width:100%;font-size:13px}

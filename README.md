@@ -98,12 +98,12 @@ The Playwright scripts use installed Chrome. The live browser check uses BASE_UR
 
 | Local measurement | Result |
 |---|---|
-| Automated tests with live server and isolated PostgreSQL | 70 passed |
+| Automated tests with live server and isolated PostgreSQL | 80 passed |
 | Task success | 35/40 (87.5%) |
 | Macro average over 13 distinct prompts | 85.4% |
 | Observed constraint violations | 0/40 |
 | Mean MCP calls per case | 3.55 |
-| Mean / p95 chat latency across all turns per case | 293 / 401 ms |
+| Mean / p95 chat latency across all turns per case | 515 / 794 ms |
 | Model spend | $0 total, $0 per case on the deterministic path |
 
 [QA review](reports/qa/README.md) · [Final results](reports/latest/evaluation.md) · [Case traces](reports/latest/eval.jsonl) · [Baseline](reports/evaluation-initial.md) · [Failure analysis](reports/integration.md)
@@ -139,3 +139,12 @@ BASE_URL=http://127.0.0.1:8078 python tests/model_live.py
 ```
 
 The smoke test exercises actual model selection for two requests, an explicit add and a refusal. Most orders use deterministic rules. See the [walkthrough](docs/WALKTHROUGH.md) and [phase review](reports/phase9-14.md).
+
+## Try the bonus features
+
+- **Voice** — In a supported browser select English / Hinglish or हिन्दी and tap the microphone. Inspect the transcript and press Send. Check Speak replies for automatic English playback, or use Read aloud on a single reply. Stop audio interrupts playback. Recognition depends on the browser and may use its online speech service.
+- **Hinglish** — Try “mujhe masala dosa dikhao”, “isko add kar do”, “इसे दो कर दो”, “mera cart dikhao” and “नहीं”. Supported phrases include ingredient exclusions, quantity changes and caps like “bina moongphali 300 rupaye ke andar”. Hindi input uses a limited vocabulary. Responses are in English.
+- **Group** — In the guest menu choose a quantity and check the line subtotal before adding. The host must review the updated total. For a local demo use another browser profile on the same computer. A localhost link cannot reach another device.
+- **Meal ideas** — The welcome screen rotates dishes hourly across late night, breakfast, lunch, snack and dinner in India time. Click a suggestion to check it against the live catalogue and your profile. Say “add it” to put a match in your cart. No weather API or location access is used.
+
+[Phase 15 QA and debugging notes](reports/phase15.md)

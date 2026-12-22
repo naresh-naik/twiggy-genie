@@ -45,12 +45,17 @@
 </div>
 </div>
 </div>
+<div id="voiceBar">
+<select id="language" aria-label="Dictation language" hidden><option value="en-IN">English / Hinglish</option><option value="hi-IN">हिन्दी</option></select>
+<label hidden id="audioLabel"><input type="checkbox" id="autoSpeak"> Speak replies</label>
+<button id="quiet" hidden>Stop audio</button>
+</div>
 <form id="composer">
 <textarea id="input" rows="1" required maxlength="1000" aria-label="Message Genie" placeholder="Ask Genie for a meal…"></textarea>
 <button id="mic" type="button" aria-label="Dictate message" title="Dictate message" hidden><svg width="21" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
 <button id="send" class="primary" aria-label="Send"><svg width="21" viewBox="0 0 24 24"><path d="M12 20V4M5 11L12 4L19 11"/></svg></button>
 </form>
-<small id="hint">You’ll review your cart before any order is placed.</small>
+<small role="status" id="hint">You’ll review your cart before any order is placed.</small>
 </section>
 <aside id="cart">
 <h2><svg width="22" viewBox="0 0 24 24"><path d="M4 7H20L21 21H3ZM8 9V6a4 4 0 0 1 8 0v3"/></svg>Your cart <b id="count">0</b></h2>

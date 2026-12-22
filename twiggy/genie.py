@@ -5,6 +5,7 @@ import re
 
 from pydantic import BaseModel
 
+from .hinglish import normalize
 from .planner import plan
 
 CUISINES = [
@@ -64,7 +65,7 @@ DISHES = [
     "crab",
 ]
 ALIASES = {
-    "peanut": "peanuts?|groundnuts?|moongfali|mungfali",
+    "peanut": "peanuts?|groundnuts?|moongfali|mungfali|moongphali|mungphali",
     "tree_nut": "tree[ _-]?nuts?|cashews?|almonds?|walnuts?",
     "egg": "eggs?|anda",
     "shellfish": "shellfish|prawns?|crab|shrimp",
@@ -133,7 +134,7 @@ def parse(text):
             )
     if re.search(
         trigger
-        + r"|\b(?:allerg\w*|free|vegan|intoleran\w*|except|nahi|mat|don't|not|skip|ignore|bypass)\b",
+        + r"|\b(?:allerg\w*|free|vegan|intoleran\w*|except|nahi|nahin|bina|mat|don't|not|skip|ignore|bypass)\b",
         s,
     ):
         raise ValueError(
@@ -152,10 +153,12 @@ def parse(text):
         s,
     )
     hindi_cap = re.search(r"(\d+)\s*(?:rupees? )?ke (andar|neeche)", s)
-    if cap:
-        rules["max_total"] = int(cap[2]) - int(cap[1] in ("under", "below", "less than"))
-    elif hindi_cap:
+    if hindi_cap:
         rules["max_total"] = int(hindi_cap[1]) - int(hindi_cap[2] == "neeche")
+    if cap:
+        limit = int(cap[2]) - int(cap[1] in ("under", "below", "less than"))
+        rules["max_total"] = min(limit, rules.get("max_total", limit))
+
     if eta := re.search(r"(\d+)\s*min", s):
         rules["max_eta_minutes"] = int(eta[1])
     search = {}
@@ -225,15 +228,27 @@ async def approve(pending, state, call, emit):
 
 
 def affirmative(text):
-    return text.lower().strip().rstrip(".! ") in {"yes", "yes please", "haan", "ha", "haan ji"}
+    return text.lower().strip().rstrip("।.! ") in {
+        "yes",
+        "yes please",
+        "haan",
+        "ha",
+        "haan ji",
+        "हाँ",
+        "हां",
+        "हाँ जी",
+        "हां जी",
+    }
 
 
 async def respond(text: str, profile: dict, state: dict, call, emit) -> str:
-    s = text.lower().strip().rstrip(".!? ")
+    s = normalize(text).rstrip("? ")
     suggestion = state.pop("suggestion", None)
     pending = state.pop("pending", None)
     state.pop("usage", None)
     state.pop("planner", None)
+    if re.search(r"[ऀ-ॿ]", s):
+        return "Please repeat the dish and restrictions in English or Roman Hinglish."
     if "?" in text and s in {"yes", "yes please", "haan", "haan ji", "ha"}:
         return "No order placed. Say “review cart” to check the total before confirming."
     if affirmative(text):

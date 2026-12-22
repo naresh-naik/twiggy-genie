@@ -96,7 +96,14 @@ def visit(request, body):
         policy = c.policy(host.profile, combined)
         fields = ("dish_id", "name", "price", "veg_type", "spice_level", "allergens")
         available = [
-            {field: item[field] for field in fields}
+            {
+                **{field: item[field] for field in fields},
+                "max_quantity": min(
+                    10,
+                    (policy["max_total"] - view["total"]) // item["price"],
+                    1000 - cart.quantities.get(item["dish_id"], 0),
+                ),
+            }
             for item in menu["dishes"]
             if item["eligible"]
             and not c.blockers(item, policy)
