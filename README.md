@@ -116,7 +116,19 @@ Start a cart, expand Group order and create an invite. Send the private link onl
 
 ## Deployment
 
-Hosting is restricted to GitHub Pages for the public replay and local Docker for the service. The following notes describe the server requirements if that constraint ever changes. Set DATABASE_URL to a persistent PostgreSQL instance, PUBLIC_ORIGIN to the exact external HTTPS origin, and PORT if needed. Use one worker. Configure the proxy to preserve the host and original scheme and forward streams without buffering. Check /health, mint a fresh test token and run the remote SDK tests against the external origin. The container migrates and seeds on startup. [Release verification](reports/release.md) records what was actually tested.
+GitHub Pages hosts the recorded walkthrough. Local Docker and GitHub Codespaces support the interactive service.
+
+### Live demo on GitHub Codespaces
+
+1. Open [a Twiggy Codespace](https://github.com/codespaces/new?repo=naresh-naik%2Ftwiggy-genie) or resume an existing one from [the dashboard](https://github.com/codespaces). Check included usage and spending limits first.
+2. The startup script builds the web service, runs migrations and seeds a separate PostgreSQL volume. To retry startup run `bash .devcontainer/start.sh` in the Codespace.
+3. In Ports, set only port 8000 to Public for the evaluation. Leave the internal protocol HTTP. Copy the HTTPS forwarded address and remove its trailing slash. The shared URL exposes the demo UI and token creation route. Use synthetic profiles only.
+4. From a separate machine with the Python dependencies installed run `BASE_URL=https://YOUR-FORWARDED-HOST python tests/check_remote.py`. The check expects public access to health and a bearer challenge on MCP. Run the README token example with the same base address. Give the evaluator the base address and the URL ending in `/mcp`.
+5. Recheck visibility and health after a restart. Codespaces can stop after inactivity. Return port 8000 to Private and stop the Codespace after testing. Stored data may continue to consume the storage allowance.
+
+### Other deployment settings
+
+Set DATABASE_URL to a persistent PostgreSQL instance, PUBLIC_ORIGIN to the exact external HTTPS origin, and PORT if needed. Use one worker. Configure the proxy to preserve the host and original scheme and forward streams without buffering. Check /health, mint a fresh test token and run the remote SDK tests against the external origin. The container migrates and seeds on startup. [Release verification](reports/release.md) records what was actually tested.
 
 The UI includes limited Hinglish, meal-time suggestions, live status, voice dictation and optional speech playback. Browser support and microphone permission vary. Check profile restrictions and the preview. No catalogue can establish food cross-contact safety.
 

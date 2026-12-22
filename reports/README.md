@@ -27,3 +27,5 @@ For the walkthrough, start with the two-approval transaction in [architecture](.
 [M2 commerce regression audit](m2.md)
 
 [M3–M6 verification and ambiguity repair](m3-m6.md)
+
+[GitHub Codespaces deployment](codespaces.md)
