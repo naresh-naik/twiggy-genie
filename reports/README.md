@@ -23,3 +23,5 @@ For the walkthrough, start with the two-approval transaction in [architecture](.
 [Phases 9–14 · Local model, QA and release](phase9-14.md)
 
 [Phase 15 · Voice, Hinglish, group quantities and meal ideas](phase15.md)
+
+[M2 commerce regression audit](m2.md)

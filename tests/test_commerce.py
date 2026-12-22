@@ -237,3 +237,24 @@ def test_postgres_double_submit():
     assert sum(r.get("error") == "INVALID_CONFIRMATION" for r in responses) == 1
     with Session(engine) as db:
         assert len(c.run(db, db.get(c.User, uid), "list_orders", {})["orders"]) == 1
+
+
+def test_zero_spice_visible_unless_filtered(shop):
+    call, _, db, _ = shop
+    dish = db.get(c.Dish, "a")
+    dish.data = dish.data | {"spice_level": 0}
+    menu = call("get_menu", restaurant_id="R")
+    assert "a" in {item["dish_id"] for item in menu["dishes"]}
+    for filters, expected in [({}, True), ({"min_spice": 1}, False), ({"max_spice": 0}, True)]:
+        results = call("search_restaurants", **filters)["restaurants"]
+        assert any(d["dish_id"] == "a" for r in results for d in r["dishes"]) == expected
+
+
+def test_closure_after_preview_blocks_placement(shop):
+    call, _, db, _ = shop
+    call("add_to_cart", dish_id="a")
+    token = call("preview_order")["confirmation_id"]
+    restaurant = db.get(c.Restaurant, "R")
+    restaurant.data = restaurant.data | {"is_open": False}
+    assert call("place_order", confirmation_id=token)["error"] == "CLOSED"
+    assert not call("list_orders")["orders"]

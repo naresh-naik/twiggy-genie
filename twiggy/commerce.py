@@ -166,7 +166,7 @@ def search(db, p, args, menu=False):
             continue
         entry = line(d, r["travel"])
         if (
-            not a.get("min_spice", 1) <= d["spice_level"] <= a.get("max_spice", 5)
+            not a.get("min_spice", 0) <= d["spice_level"] <= a.get("max_spice", 5)
             or entry["eta_minutes"] > a.get("max_eta_minutes", math.inf)
             or d["price"] > a.get("max_price", math.inf)
         ):
