@@ -1,6 +1,6 @@
 # Twiggy Genie
 
-[Open the GitHub Pages walkthrough](https://naresh-naik.github.io/twiggy-genie/) · [Latest phase review](reports/followup.md)
+[Open the GitHub Pages walkthrough](https://naresh-naik.github.io/twiggy-genie/) · [M3–M6 audit](reports/m3-m6.md)
 
 The public site replays five recorded conversations without collecting credentials. Run Docker for interactive ordering, shared carts, live chat and the MCP endpoint.
 
@@ -98,12 +98,12 @@ The Playwright scripts use installed Chrome. The live browser check uses BASE_UR
 
 | Local measurement | Result |
 |---|---|
-| Automated tests with live server and isolated PostgreSQL | 82 passed |
+| Automated tests with live server and isolated PostgreSQL | 87 passed |
 | Task success | 35/40 (87.5%) |
 | Macro average over 13 distinct prompts | 85.4% |
 | Observed constraint violations | 0/40 |
 | Mean MCP calls per case | 3.55 |
-| Mean / p95 chat latency across all turns per case | 289 / 483 ms |
+| Mean / p95 chat latency across all turns per case | 284 / 358 ms |
 | Model spend | $0 total, $0 per case on the deterministic path |
 
 [QA review](reports/qa/README.md) · [Final results](reports/latest/evaluation.md) · [Case traces](reports/latest/eval.jsonl) · [Baseline](reports/evaluation-initial.md) · [Failure analysis](reports/integration.md)

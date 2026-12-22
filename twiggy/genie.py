@@ -140,6 +140,9 @@ def parse(text):
         raise ValueError(
             "I can’t verify that restriction. Which dietary or allergen filter should I use?"
         )
+    # Grouped exclusions have already been consumed. Never pick a side by vocabulary order.
+    if re.search(r"\b(?:or|ya)\b(?!\s+(?:less|lower|fewer|below)\b)", s):
+        raise ValueError("Which option would you like? Please include any limits or exclusions.")
     if exclusions:
         rules["exclude_allergens"] = sorted(exclusions)
     if "jain" in s:

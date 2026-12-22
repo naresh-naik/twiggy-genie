@@ -25,3 +25,5 @@ For the walkthrough, start with the two-approval transaction in [architecture](.
 [Phase 15 · Voice, Hinglish, group quantities and meal ideas](phase15.md)
 
 [M2 commerce regression audit](m2.md)
+
+[M3–M6 verification and ambiguity repair](m3-m6.md)

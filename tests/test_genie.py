@@ -89,3 +89,23 @@ async def test_fewer_only_when_one_fits(available):
         "chicken biryani for two", {"city": "Pune", "budget": 500}, {}, call, AsyncMock()
     )
     assert ("fewer" in reply) is available
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "text",
+    ["Should I get dosa or paneer?", "order dosa or paneer", "dosa ya idli", "one or two dosas"],
+)
+async def test_unresolved_choice(text):
+    call = AsyncMock()
+    state = {"pending": {"id": "old"}}
+    answer = await respond(text, {"budget": 500}, state, call, AsyncMock())
+    assert answer.count("?") == 1
+    assert "pending" not in state
+    call.assert_not_awaited()
+
+
+def test_allergen_disjunction_is_not_a_dish_choice():
+    rules, search = parse("order dosa with no peanuts or dairy")
+    assert rules["exclude_allergens"] == ["dairy", "peanut"]
+    assert search["query"] == "dosa"
