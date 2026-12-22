@@ -13,3 +13,7 @@
 GitHub granted the CLI codespace scope. The account API listed an available workspace, resolving the original authorization error. The Central India tunnel service timed out during TLS setup. Stopped that workspace and provisioned a two-core West Europe workspace. GitHub reported Available there too, but the editor timed out and both listing ports and changing visibility failed on the regional TLS connection. The external health check still returned HTTP 302. The local Docker MCP check passed again.
 
 **Decision** — Public access is unverified. Stop idle workspaces to save included compute. Keep the newer Twiggy MCP demo workspace for a retry from a network that can reach GitHub Codespaces tunnels. Verify the service inside the workspace, publish only port 8000 and rerun the remote test before sharing. No new machine or authorization is needed for this retry.
+
+## Recovery attempt
+
+The West Europe workspace transitioned from ShuttingDown through Starting to Available. The GitHub API worked, but SSH and the separate port visibility command failed at the regional tunnel service. A new tunnel still failed the TLS handshake. External health returned HTTP 302. Local MCP verification passed. The recovery command in tests/publish_demo.py passed mocked lifecycle and repository checks. Its live run remains blocked before publication. Retry from a connection that can reach GitHub Codespaces tunnels.

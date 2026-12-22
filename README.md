@@ -126,6 +126,13 @@ GitHub Pages hosts the recorded walkthrough. Local Docker and GitHub Codespaces 
 4. From a separate machine with the Python dependencies installed run `BASE_URL=https://YOUR-FORWARDED-HOST python tests/check_remote.py`. The check expects public access to health and a bearer challenge on MCP. Run the README token example with the same base address. Give the evaluator the base address and the URL ending in `/mcp`.
 5. Recheck visibility and health after a restart. Codespaces can stop after inactivity. Return port 8000 to Private and stop the Codespace after testing. Stored data may continue to consume the storage allowance.
 
+To resume and publish an existing Twiggy demo from your own computer, use the project Python environment and GitHub CLI with Codespaces access. The command starts a stopped workspace, checks startup over SSH, requests public access on 8000 and runs the external verification. It requires connectivity to GitHub’s tunnel service. Check visibility in the Ports panel if verification fails after publication.
+
+```sh
+gh codespace list
+python tests/publish_demo.py YOUR_CODESPACE_NAME
+```
+
 ### Other deployment settings
 
 Set DATABASE_URL to a persistent PostgreSQL instance, PUBLIC_ORIGIN to the exact external HTTPS origin, and PORT if needed. Use one worker. Configure the proxy to preserve the host and original scheme and forward streams without buffering. Check /health, mint a fresh test token and run the remote SDK tests against the external origin. The container migrates and seeds on startup. [Release verification](reports/release.md) records what was actually tested.
