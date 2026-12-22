@@ -7,3 +7,9 @@
 **Debug record** — GitHub CLI lacked the codespace scope and returned 403. The browser dashboard showed an active workspace, but its editor repeatedly timed out. The initial external health request returned HTTP 302. That response fails the evaluation check. GitHub CLI device authorization was initiated to manage port forwarding. The local Docker daemon had stopped. Restarting Docker and the two existing containers restored port 8078.
 
 **Verification** — The new tests/check_remote.py passed on the local Docker service and the separate native test server. It rejects redirects, checks anonymous rejection, issues a synthetic profile, lists eight typed tools and verifies an empty cart with the official MCP SDK. Run it from outside the Codespace before sharing the endpoint. The endpoint is session-dependent.
+
+## Authorization and regional retry
+
+GitHub granted the CLI codespace scope. The account API listed an available workspace, resolving the original authorization error. The Central India tunnel service timed out during TLS setup. Stopped that workspace and provisioned a two-core West Europe workspace. GitHub reported Available there too, but the editor timed out and both listing ports and changing visibility failed on the regional TLS connection. The external health check still returned HTTP 302. The local Docker MCP check passed again.
+
+**Decision** — Public access is unverified. Stop idle workspaces to save included compute. Keep the newer Twiggy MCP demo workspace for a retry from a network that can reach GitHub Codespaces tunnels. Verify the service inside the workspace, publish only port 8000 and rerun the remote test before sharing. No new machine or authorization is needed for this retry.
