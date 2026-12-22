@@ -2,6 +2,7 @@
 """Offline browser checks. Run with python tests/ui_smoke.py."""
 
 import json
+import os
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -10,7 +11,11 @@ from playwright.sync_api import sync_playwright
 def run():
     root = Path(__file__).resolve().parents[1] / "static"
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(channel="chrome")
+        browser = (
+            pw.firefox.launch(executable_path=os.environ["FIREFOX_BIN"])
+            if os.getenv("FIREFOX_BIN")
+            else pw.chromium.launch(channel="chrome")
+        )
         for width in (390, 1280):
             signed = False
             errors = []
@@ -19,7 +24,7 @@ def run():
 
             def handle(route):
                 nonlocal signed
-                path = route.request.url.split("test.local/")[1]
+                path = route.request.url.split("127.0.0.1:18755/")[1]
                 if not path or path.startswith("static/"):
                     return route.fulfill(path=root / (path.split("/")[-1] or "index.html"))
                 if path == "api/orders/events":
@@ -55,7 +60,8 @@ def run():
                 )
 
             page.route("**/*", handle)
-            page.goto("http://test.local/")
+            page.goto("http://127.0.0.1:18755/")
+            page.wait_for_selector("#suggestions button")
             assert page.evaluate("document.body.scrollWidth <= innerWidth")
             page.locator("#suggestions button").first.click()
             page.fill("[name=email]", "test@example.com")

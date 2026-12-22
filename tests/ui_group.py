@@ -6,7 +6,11 @@ import secrets
 from playwright.sync_api import expect, sync_playwright
 
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(channel="chrome")
+    browser = (
+        pw.firefox.launch(executable_path=os.environ["FIREFOX_BIN"])
+        if os.getenv("FIREFOX_BIN")
+        else pw.chromium.launch(channel="chrome")
+    )
 
     def member(url, guest=False):
         page = browser.new_page()

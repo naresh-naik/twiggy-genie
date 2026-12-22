@@ -98,15 +98,15 @@ The Playwright scripts use installed Chrome. The live browser check uses BASE_UR
 
 | Local measurement | Result |
 |---|---|
-| Automated tests with live server and isolated PostgreSQL | 55 passed |
+| Automated tests with live server and isolated PostgreSQL | 70 passed |
 | Task success | 35/40 (87.5%) |
 | Macro average over 13 distinct prompts | 85.4% |
 | Observed constraint violations | 0/40 |
 | Mean MCP calls per case | 3.55 |
-| Mean / p95 chat latency across all turns per case | 288 / 373 ms |
+| Mean / p95 chat latency across all turns per case | 293 / 401 ms |
 | Model spend | $0 total, $0 per case on the deterministic path |
 
-[QA review](reports/qa/README.md) · [Final results](reports/qa/evaluation.md) · [Case traces](reports/qa/eval.jsonl) · [Baseline](reports/evaluation-initial.md) · [Failure analysis](reports/integration.md)
+[QA review](reports/qa/README.md) · [Final results](reports/latest/evaluation.md) · [Case traces](reports/latest/eval.jsonl) · [Baseline](reports/evaluation-initial.md) · [Failure analysis](reports/integration.md)
 
 IDs 5, 15, 20, 29 and 34 lacked a matching open vendor in the requested city. These remain failures under the strict purchase rubric. The initial response sometimes suggested fewer portions when even one was unavailable. Genie now checks one serving before asking. The internal 90% target remains unmet. The evaluator inspects snapshots after each turn and uses wording checks for refusals. It cannot prove the absence of temporary writes inside a turn. For model-enabled runs provide INPUT_USD_PER_M and OUTPUT_USD_PER_M for pricing.
 
@@ -119,3 +119,23 @@ Start a cart, expand Group order and create an invite. Send the private link onl
 Hosting is restricted to GitHub Pages for the public replay and local Docker for the service. The following notes describe the server requirements if that constraint ever changes. Set DATABASE_URL to a persistent PostgreSQL instance, PUBLIC_ORIGIN to the exact external HTTPS origin, and PORT if needed. Use one worker. Configure the proxy to preserve the host and original scheme and forward streams without buffering. Check /health, mint a fresh test token and run the remote SDK tests against the external origin. The container migrates and seeds on startup. [Release verification](reports/release.md) records what was actually tested.
 
 The UI includes limited Hinglish, meal-time suggestions, live status, voice dictation and optional speech playback. Browser support and microphone permission vary. Check profile restrictions and the preview. No catalogue can establish food cross-contact safety.
+
+### Optional local tool selection
+
+For a CPU demo install llama.cpp with llama-server on PATH. From the project root run the following in a separate terminal. Allow about 610 MiB for the weights. On a slow external drive use a directory on the internal SSD for the model instead. Keep the inference service on loopback.
+
+```sh
+mkdir -p .local-model
+curl -fL https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q8_0.gguf -o .local-model/qwen.gguf
+echo '9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031  .local-model/qwen.gguf' | shasum -a 256 -c -
+llama-server -m .local-model/qwen.gguf --alias twiggy-local --host 127.0.0.1 --port 18433 -c 1024 -np 1 --jinja --reasoning off -ngl 0 -t 3 --no-warmup
+```
+
+Wait until `curl -fsS http://127.0.0.1:18433/health` succeeds. For native Python set `TWIGGY_MODEL_URL=http://127.0.0.1:18433/v1` before starting the server. For Docker Desktop with the database password configured use the following.
+
+```sh
+TWIGGY_MODEL_URL=http://host.docker.internal:18433/v1 WEB_PORT=8078 docker compose up -d --build
+BASE_URL=http://127.0.0.1:8078 python tests/model_live.py
+```
+
+The smoke test exercises actual model selection for two requests, an explicit add and a refusal. Most orders use deterministic rules. See the [walkthrough](docs/WALKTHROUGH.md) and [phase review](reports/phase9-14.md).

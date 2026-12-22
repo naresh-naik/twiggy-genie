@@ -18,6 +18,7 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@db:5432/twiggy
+      TWIGGY_MODEL_URL: ${TWIGGY_MODEL_URL:-}
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
     ports:
       - "127.0.0.1:${WEB_PORT:-8000}:8000"

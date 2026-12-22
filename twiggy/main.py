@@ -271,7 +271,7 @@ async def conversation(raw, text, lock, queue, expected):
             for i in range(0, len(answer), 12):
                 await emit("text", {"text": answer[i : i + 12]})
                 await asyncio.sleep(0.012)
-            await emit("done", {"usage": state.get("usage")})
+            await emit("done", {"usage": state.get("usage"), "planner": state.get("planner")})
     except Exception:
         logging.getLogger(__name__).exception("Chat failed")
         await emit("error", {"message": "Please check your cart and order status before retrying."})

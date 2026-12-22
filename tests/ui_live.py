@@ -9,7 +9,11 @@ from playwright.sync_api import expect, sync_playwright
 
 def run():
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(channel="chrome")
+        browser = (
+            pw.firefox.launch(executable_path=os.environ["FIREFOX_BIN"])
+            if os.getenv("FIREFOX_BIN")
+            else pw.chromium.launch(channel="chrome")
+        )
         page = browser.new_page(viewport={"width": 1280, "height": 800})
         errors = []
         page.on("pageerror", lambda err: errors.append(str(err)))

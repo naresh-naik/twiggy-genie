@@ -41,3 +41,9 @@ The simulator uses elapsed time since placement. It transitions at 15, 45, 90 an
 ## Operating limits
 
 One application worker keeps the in-memory chat locks and rate limits consistent. PostgreSQL row locks protect commerce independently. Scaling requires shared chat sequencing and throttling. Use TLS, a trusted proxy, database backups, secret management and a retention job before serving real customers. Test identities persist after tokens expire. The sample data cannot establish cross-contact safety. Unsupported allergy wording, ambiguous preferences and multi-item requests can exceed the parser's coverage. Store restrictions in the profile and inspect the quote. No external LLM receives catalogue descriptions, approval IDs or account credentials. If optional inference is enabled, unrecognized user text may go to the configured provider.
+
+## Local inference and consent
+
+For unfamiliar input, [planner.py](twiggy/planner.py) sends only the current text, instructions and a bounded vocabulary to an optional OpenAI-compatible endpoint. The model can request one search, cart view or clarification. The server validates the function and arguments and dispatches permitted reads over MCP. Malformed output, an unavailable endpoint or a timeout returns control to the clarification path. A glossary narrows candidate foods for known descriptions. No restaurant description, bearer token or confirmation proof enters the model prompt.
+
+Genie requires an explicit follow-up to add a model suggestion. The order preview and the user's approval are separate steps. The browser binds approval to the displayed review. Concurrent approvals can encounter either HTTP 409 before streaming or a stale review event after acquiring the lock. Both preserve the second challenge. A cancelled order is excluded when resolving the usual meal.

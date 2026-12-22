@@ -5,6 +5,8 @@ import re
 
 from pydantic import BaseModel
 
+from .planner import plan
+
 CUISINES = [
     "South Indian",
     "North Indian",
@@ -231,6 +233,9 @@ async def respond(text: str, profile: dict, state: dict, call, emit) -> str:
     suggestion = state.pop("suggestion", None)
     pending = state.pop("pending", None)
     state.pop("usage", None)
+    state.pop("planner", None)
+    if "?" in text and s in {"yes", "yes please", "haan", "haan ji", "ha"}:
+        return "No order placed. Say “review cart” to check the total before confirming."
     if affirmative(text):
         return await approve(pending, state, call, emit)
     if s in {"no", "no thanks", "cancel", "stop", "nahi", "nahin", "never mind"}:
@@ -258,6 +263,32 @@ async def respond(text: str, profile: dict, state: dict, call, emit) -> str:
         rules, search = parse(s)
     except ValueError as exc:
         return str(exc)
+    inferred = False
+    if (
+        not search
+        and not rules
+        and not pending
+        and not suggestion
+        and not re.search(
+            r"\b(yes|haan|cart|usual|reorder|preview|checkout|make|add|remove|delete|swap|replace|from|nice|anything|confirm)\b",
+            s,
+        )
+    ):
+        action = await plan(s, state, DISHES + [c.lower() for c in CUISINES])
+        if action:
+            name, args = action
+            if name == "clarify":
+                return "Which dish or cuisine would you like?"
+            if name == "view_cart":
+                view = await call(name)
+                if view.get("error"):
+                    return failure(view)
+                if not view["lines"]:
+                    return "Your cart is empty."
+                items = ", ".join(f"{line['quantity']} × {line['name']}" for line in view["lines"])
+                return f"{items} · ₹{view['total']}. Say “review cart” to check out."
+            search = args
+            inferred = True
     cart = await call("view_cart")
     if cart.get("error"):
         return failure(cart)
@@ -290,6 +321,12 @@ async def respond(text: str, profile: dict, state: dict, call, emit) -> str:
         past = state.get("usual", [])
         if len(past) != 1 or lines:
             return "Which dish would you like to reorder?"
+        if not state.get("order_id"):
+            return "Which dish would you like to reorder?"
+        previous = await call("track_order", order_id=state["order_id"])
+        if previous.get("error") or previous.get("status") == "CANCELLED":
+            state.pop("usual", None)
+            return "I can’t use that previous order. Which dish would you like instead?"
         return await change(dish_id=past[0]["dish_id"], quantity=past[0]["quantity"])
     if re.search(r"(?<!\w)[−-]\s*\d|\d+[./]\d+", s):
         return "How many whole portions would you like?"
@@ -337,7 +374,7 @@ async def respond(text: str, profile: dict, state: dict, call, emit) -> str:
     if re.fullmatch(r"(?:something )?(?:nice|good|anything|surprise me)", s):
         return "What dish or cuisine are you in the mood for?"
     if not (search or rules or named):
-        if hint := await model_hint(s, state):
+        if not os.getenv("TWIGGY_MODEL_URL") and (hint := await model_hint(s, state)):
             _, search = parse(hint)
         if not search:
             return "What dish or cuisine are you in the mood for?"
@@ -364,6 +401,8 @@ async def respond(text: str, profile: dict, state: dict, call, emit) -> str:
                 continue
             options.append(dish)
     if not options:
+        if inferred:
+            return "I couldn’t verify a suitable match. Which dish or cuisine did you mean?"
         if named:
             return "I couldn’t verify that restaurant with your filters. Which restaurant did you mean?"
         # Offer a different meal only with explicit opt-in. Keep all hard filters.
@@ -409,7 +448,11 @@ async def respond(text: str, profile: dict, state: dict, call, emit) -> str:
     chosen = min(
         options, key=lambda d: (-d.get("rating", 0), d["eta_minutes"], d["price"], d["dish_id"])
     )
-    if "allergic" in s or re.search(r"\b(show|find|suggest|recommend|browse|options)\b", s):
+    if (
+        inferred
+        or "allergic" in s
+        or re.search(r"\b(show|find|suggest|recommend|browse|options)\b", s)
+    ):
         state["suggestion"] = {
             "id": chosen["dish_id"],
             "rules": rules,

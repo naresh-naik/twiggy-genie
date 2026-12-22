@@ -19,3 +19,5 @@ Each linked entry contains its working prompt, approach, evidence and decision. 
 | 8 · Release | [Packaging and remote access](release.md) | See release limits before submission |
 
 For the walkthrough, start with the two-approval transaction in [architecture](../ARCHITECTURE.md), demonstrate an ambiguous “make it two” with an empty cart, then compare case 15 in [the first trace](initial.jsonl) and [the second trace](phase6-previous.jsonl).
+
+[Phases 9–14 · Local model, QA and release](phase9-14.md)

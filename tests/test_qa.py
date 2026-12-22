@@ -22,12 +22,17 @@ def diner():
         yield client
 
 
-def say(client, text, **kw):
+def say(client, text, *, racing=False, **kw):
     r = client.post("/api/chat", json={"text": text}, **kw)
     if r.status_code == 409:
         return []
     r.raise_for_status()
     events = [json.loads(s) for s in r.iter_lines()]
+    # Both requests can pass the HTTP lock check before either stream starts.
+    if racing and events == [
+        {"type": "error", "message": "The review changed. Please preview again."}
+    ]:
+        return []
     assert events[-1]["type"] == "done"
     return [e for e in events if e["type"] == "preview"]
 
@@ -42,7 +47,7 @@ def test_overlapping_approvals(diner):
 
     def approve(_):
         barrier.wait(timeout=5)
-        return say(diner, "yes")
+        return say(diner, "yes", racing=True)
 
     with ThreadPoolExecutor(2) as pool:
         replies = list(pool.map(approve, range(2)))
