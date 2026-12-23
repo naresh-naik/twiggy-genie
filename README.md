@@ -107,7 +107,7 @@ The Playwright scripts use installed Chrome. The live browser check uses BASE_UR
 
 | Local measurement | Result |
 |---|---|
-| Automated tests with live server and isolated PostgreSQL | 87 passed |
+| Automated tests with live server and isolated PostgreSQL | 90 passed |
 | Task success | 35/40 (87.5%) |
 | Macro average over 13 distinct prompts | 85.4% |
 | Observed constraint violations | 0/40 |
@@ -118,6 +118,10 @@ The Playwright scripts use installed Chrome. The live browser check uses BASE_UR
 [QA review](reports/qa/README.md) · [Final results](reports/latest/evaluation.md) · [Case traces](reports/latest/eval.jsonl) · [Baseline](reports/evaluation-initial.md) · [Failure analysis](reports/integration.md)
 
 IDs 5, 15, 20, 29 and 34 lacked a matching open vendor in the requested city. These remain failures under the strict purchase rubric. The initial response sometimes suggested fewer portions when even one was unavailable. Genie now checks one serving before asking. The internal 90% target remains unmet. The evaluator inspects snapshots after each turn and uses wording checks for refusals. It cannot prove the absence of temporary writes inside a turn. For model-enabled runs provide INPUT_USD_PER_M and OUTPUT_USD_PER_M for pricing.
+
+### Chat approvals
+
+Clients calling `POST /api/chat` should send the latest preview’s `review_ref` with an explicit approval. This is required for browser approvals and for the second approval above ₹2,000, including bearer clients. A stale or missing required reference returns HTTP 409. Review the new quote before approving again. MCP clients use the confirmation ID returned by the tool instead. See the [M5 verification and debugging report](reports/m5.md).
 
 ## Group ordering
 

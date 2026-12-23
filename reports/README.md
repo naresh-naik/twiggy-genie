@@ -31,3 +31,5 @@ For the walkthrough, start with the two-approval transaction in [architecture](.
 [GitHub Codespaces deployment](codespaces.md)
 
 [M4 · Multi-turn conversation and confirmation audit](m4.md)
+
+[M5 · Server guardrails and concurrent approval fix](m5.md)
