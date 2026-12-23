@@ -208,6 +208,7 @@ async function send(text) {
     pending.remove();
     try { renderCart(await api('cart')); } catch (err) { message(err.message); }
     busy = false;
+    wake();
     $('#send').disabled = false;
     feed.scrollTop = feed.scrollHeight;
   }
@@ -272,7 +273,9 @@ if (Recognition) {
         : 'I didn’t catch that. Try again or type your request.';
   };
 }
+let moving = false, wake = () => {};
 function watchOrders() {
+  moving = false;
   events?.abort();
   events = new AbortController();
   // A buffering proxy can hold an SSE response indefinitely. Fall back to snapshots.
@@ -310,7 +313,12 @@ function watchOrders() {
           }
         }
       } catch { /* Reconnect below unless this stream was replaced. */ }
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      // Some hosts end idle streams. Check rarely unless an order is moving or was just placed.
+      const pause = moving ? 2000 : 15000;
+      await new Promise(resolve => { wake = resolve; setTimeout(resolve, pause); });
+      while (document.hidden && !moving && !stream.signal.aborted) {
+        await new Promise(resolve => { wake = resolve; setTimeout(resolve, 5000); });
+      }
     }
   }
   listen();
@@ -318,6 +326,7 @@ function watchOrders() {
     const [latest] = orders;
     if (!latest) return;
     const {order_id, status, total} = latest;
+    moving = !['DELIVERED','CANCELLED'].includes(status);
     const label = status.replaceAll('_',' ').toLowerCase();
     const key = order_id + status;
     if (previousOrder === key) return;

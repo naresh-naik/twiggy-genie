@@ -1,0 +1,11 @@
+.env*
+.neon
+.git
+.local-model/
+._*
+**/._*
+*.zip
+*_cache/
+tests/
+reports/
+docs/

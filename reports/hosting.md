@@ -1,19 +1,25 @@
-# Always-on hosting preparation
+# Permanent hosting preparation
 
 **Prompt** — Replace the Codespace, which sleeps after 30 minutes, with a permanent free host that needs no card.
 
-**Decision** — Render for the container and Neon for PostgreSQL. Northflank does not sleep but requires a payment method. Koyeb and Hugging Face were excluded after secondary sources reported card, sleep or paid-plan requirements.
+**Decision** — Vercel for the app and Neon for PostgreSQL. Render was tried first, but its deploy page asked for a card. Vercel's documentation asks for card details only when upgrading to Pro.
 
 ## Problems found before deployment
 
 | Problem | Fix |
 |---|---|
 | The simulator queried the database every second. At 0.25 CU this needs about 180 compute hours a month against Neon's 100 | It runs only while an order is in progress. Open order streams also skip unchanged reads |
-| Render stops an idle free service after 15 minutes | The app visits its own public /health every ten minutes |
-| Every restart depended on downloading the dataset | A complete catalogue is reused |
+| Vercel has no process running between requests | Reading an order calculates its status from elapsed time |
+| Requests may reach different instances | A chat turn never overwrites state that another instance changed. Genie calls MCP in process |
+| Vercel ends long requests | Order streams end when idle or after 240 seconds and the browser reconnects |
+| The tick that delivered the last order was sometimes not announced, so the page could stay on "out for delivery" | That tick is announced too. tests/test_simulator.py covers it |
+
+## Debugging the test setup
+
+The first two-server run had 15 test failures and scored 10/40 on the evaluation. The test servers closed connections without telling clients. Sending `Connection: close` removed those errors. A later double-submit failure came from reusing its database and passed on an empty one.
 
 ## Evidence
 
-147/147 tests, five browser checks and the 35/40 evaluation passed on a clean build. With 0.1 CPU and 512 MB, a restart took 88 seconds, signup 4.7 seconds and a chat order 3.2 seconds. All 29 MCP task tests passed there using about 81 MB.
+Requests alternated between two servers in Vercel mode sharing one PostgreSQL database. All 148 tests passed there and on a normal single server, counting the double-submit rerun. The browser checks passed. The evaluation stayed at 35/40 with no violations.
 
-**Status** — Prepared and tested locally. Deployment and the keep-awake behaviour on Render are not yet verified.
+**Status** — Tested locally. Not yet deployed or verified on Vercel.

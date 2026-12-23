@@ -8,6 +8,7 @@ import time
 import weakref
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager, suppress
+from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlsplit
 
@@ -25,6 +26,9 @@ from . import auth, commerce, genie, groups, tools
 from .auth import credential, identify
 from .db import Session
 
+SERVERLESS = bool(os.getenv("VERCEL"))
+STATIC = Path(__file__).resolve().parents[1] / "static"
+
 
 def advance():
     with Session.begin() as db:
@@ -33,6 +37,7 @@ def advance():
 
 async def simulator():
     """Tick every second while orders are in progress. Otherwise let the database sleep."""
+    moving = False
     while True:
         seen = tools.Activity.version
         try:
@@ -41,46 +46,40 @@ async def simulator():
             logging.getLogger(__name__).exception("Simulator tick failed")
             await asyncio.sleep(5)
             continue
-        if active:
+        # The tick that delivers the last order leaves nothing active, yet still has news.
+        if active or moving:
             tools.Activity.version += 1
+            seen += 1
+        moving = active
         while not active and tools.Activity.version == seen:
             await asyncio.sleep(1)
         await asyncio.sleep(1)
 
 
-async def stay_awake():
-    """Render's free plan stops a service after 15 minutes without a visit, so visit /health."""
-    url = os.getenv("RENDER_EXTERNAL_URL")
-    async with httpx.AsyncClient(timeout=30) as client:
-        while url:
-            await asyncio.sleep(600)
-            with suppress(httpx.HTTPError):
-                await client.get(url + "/health")
-
-
 @asynccontextmanager
 async def lifespan(app):
     async with tools.manager.run():
-        tasks = [asyncio.create_task(job()) for job in (simulator, stay_awake)]
+        # Serverless instances are paused between requests. Reads advance orders there instead.
+        task = None if SERVERLESS else asyncio.create_task(simulator())
         try:
             yield
         finally:
-            for task in tasks:
+            if task:
                 task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
+                await asyncio.gather(task, return_exceptions=True)
 
 
 app = FastAPI(lifespan=lifespan)
 app.include_router(auth.router)
 app.include_router(groups.router)
-app.mount("/static", StaticFiles(directory="static"))
+app.mount("/static", StaticFiles(directory=STATIC))
 
 
 @app.get("/")
 def index():
     # The session token lives in browser storage, so only our own script file may run.
     policy = "script-src 'self'; object-src 'none'; base-uri 'none'"
-    return FileResponse("static/index.html", headers={"Content-Security-Policy": policy})
+    return FileResponse(STATIC / "index.html", headers={"Content-Security-Policy": policy})
 
 
 @app.get("/health")
@@ -199,14 +198,19 @@ async def events(request: Request):
         result = first
         previous = None
         seen = version
+        deadline = time.monotonic() + 240
         while True:
             if result != previous:
                 yield "data: " + json.dumps(result) + "\n\n"
                 previous = result
             else:
                 yield ": keepalive\n\n"
+            active = any(o["status"] not in ("DELIVERED", "CANCELLED") for o in result["orders"])
+            # End idle or long serverless streams. The browser reconnects when it needs news.
+            if SERVERLESS and (not active or time.monotonic() > deadline):
+                return
             await asyncio.sleep(2)
-            if seen == tools.Activity.version:
+            if seen == tools.Activity.version and not (SERVERLESS and active):
                 continue
             seen = tools.Activity.version
             try:
@@ -245,7 +249,8 @@ def read_user(raw):
 def save_state(raw, user, state):
     with Session.begin() as db:
         current = identify(db, raw, True)
-        if current.revision == user.revision:
+        # Another instance may have finished a turn meanwhile. Never overwrite its state.
+        if current.revision == user.revision and current.state == user.state:
             current.state = state
 
 
@@ -267,9 +272,15 @@ async def conversation(raw, text, lock, queue, expected):
             if genie.affirmative(text) and review_ref(state.get("pending")) != expected:
                 await emit("error", {"message": "The review changed. Please preview again."})
                 return
-            url = os.getenv("MCP_INTERNAL_URL", "http://127.0.0.1:8000/mcp")
+            # Speak MCP to our own endpoint, in process unless a network address is configured.
+            url = os.getenv("MCP_INTERNAL_URL")
+            transport = None if url else httpx.ASGITransport(app)
+            url = url or "http://localhost/mcp"
             async with httpx.AsyncClient(
-                headers={"Authorization": "Bearer " + raw}, trust_env=False, timeout=20
+                headers={"Authorization": "Bearer " + raw},
+                trust_env=False,
+                timeout=20,
+                transport=transport,
             ) as http:
                 async with streamable_http_client(url, http_client=http) as (recv, send, _):
                     async with ClientSession(recv, send) as client:

@@ -480,7 +480,11 @@ def run(db, user, name, args):
         if name in ("track_order", "cancel_order", "list_orders"):
             stmt = select(Order).where(Order.owner == user.id).order_by(Order.created_at.desc())
             if name == "list_orders":
-                return {"orders": [serialize(o) for o in db.scalars(stmt)]}
+                # Status follows elapsed time, so reads are right even with no simulator running.
+                found = db.scalars(stmt).all()
+                for o in found:
+                    advance(o)
+                return {"orders": [serialize(o) for o in found]}
             order = db.scalar(stmt.where(Order.id == args.get("order_id")).with_for_update())
             require(order, "NOT_FOUND", "Order not found.")
             advance(order)

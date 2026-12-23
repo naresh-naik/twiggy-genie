@@ -42,4 +42,4 @@ For the walkthrough, start with the two-approval transaction in [architecture](.
 
 [Checklist audit · Clean build and hidden-test rehearsal](checklist.md)
 
-[Always-on hosting · Render and Neon](hosting.md)
+[Permanent hosting · Vercel and Neon](hosting.md)
