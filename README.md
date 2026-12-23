@@ -2,13 +2,13 @@
 
 [Open the GitHub Pages walkthrough](https://naresh-naik.github.io/twiggy-genie/) · [M3–M6 audit](reports/m3-m6.md)
 
-[Interactive Genie](https://twiggy-mcp-demo-vxpwg4pgw7rhwwgw-8000.app.github.dev/) · [Health](https://twiggy-mcp-demo-vxpwg4pgw7rhwwgw-8000.app.github.dev/health) · [Deployment evidence](reports/codespaces.md)
+[Interactive Genie](https://twiggy-genie-lilac.vercel.app/) · [Health](https://twiggy-genie-lilac.vercel.app/health) · [Deployment evidence](reports/hosting.md)
 
-The GitHub Pages walkthrough replays five conversations. The interactive Codespace runs during scheduled demos and stops after 30 minutes of inactivity. If health redirects or fails, use the Docker instructions below or ask the owner to resume the demo. Use synthetic profiles and simulated orders only.
+The interactive app runs on Vercel with a Neon database. The first visit after a quiet period can take a few seconds. The GitHub Pages walkthrough replays five recorded conversations. Use synthetic profiles and simulated orders only.
 
 | Evaluator setting | Value |
 |---|---|
-| Base URL | `https://twiggy-mcp-demo-vxpwg4pgw7rhwwgw-8000.app.github.dev` |
+| Base URL | `https://twiggy-genie-lilac.vercel.app` |
 | Transport | Streamable HTTP at `/mcp` |
 | Authentication | POST a profile to `/api/eval/token` and use the returned bearer token |
 | Test command | `python tests/check_remote.py` with BASE_URL set to the running origin |
@@ -109,7 +109,7 @@ The Playwright scripts use installed Chrome. The live browser check uses BASE_UR
 
 ### M6 · All 40 supplied intents
 
-The local Docker and public GitHub Codespaces runs used the same 40 cases. Each run recorded 17 simulated purchases. Other successful outcomes included expected clarifications and refusals. The separate local regression suite passed 147/147 tests, including fifteen [grader-style MCP tasks](tests/test_mcp_tasks.py) with allergen, diet, budget and injection traps.
+The local Docker and public GitHub Codespaces runs used the same 40 cases. Each run recorded 17 simulated purchases. Other successful outcomes included expected clarifications and refusals. The separate local regression suite passed 148/148 tests, including fifteen [grader-style MCP tasks](tests/test_mcp_tasks.py) with allergen, diet, budget and injection traps.
 
 | Metric per run | Local Docker | Public Codespace |
 |---|---:|---:|
@@ -121,6 +121,8 @@ The local Docker and public GitHub Codespaces runs used the same 40 cases. Each 
 | Model API cost, total / per case | $0 / $0 | $0 / $0 |
 
 These cases reported no model usage. Latency sums all chat turns in each case, excluding profile setup and verification reads. Run `python evals.py "$BASE_URL"` for a fresh run in `reports/`. Run `python tests/verify_eval.py` to cross-check the two saved runs.
+
+A later run on Vercel also passed 35/40 with no violations, at 824 / 1190 ms mean / p95.
 
 [Method and failure analysis](reports/m6.md) · [Local results](reports/latest/evaluation.md) · [Local traces](reports/latest/eval.jsonl) · [Public results](reports/public/evaluation.md) · [Public traces](reports/public/eval.jsonl) · [Baseline](reports/evaluation-initial.md)
 
@@ -144,7 +146,7 @@ Start a cart, expand Group order and create an invite. Send the private link onl
 
 ## Deployment
 
-GitHub Pages hosts the recorded walkthrough. Local Docker and GitHub Codespaces support the interactive service.
+GitHub Pages hosts the recorded walkthrough. Vercel and Neon host the interactive service. Local Docker and GitHub Codespaces can run it too.
 
 ### Hosting with Vercel and Neon
 
@@ -156,7 +158,7 @@ Vercel runs [app.py](app.py) as a Python function in Singapore, set by [vercel.j
 
 Vercel starts instances on demand and may run several at once, so no background simulator runs there. Order status is calculated from elapsed time whenever an order is read. An idle site makes no database queries, which lets Neon sleep and wake by itself.
 
-### Live demo on GitHub Codespaces
+### Alternative demo on GitHub Codespaces
 
 1. Open [a Twiggy Codespace](https://github.com/codespaces/new?repo=naresh-naik%2Ftwiggy-genie) or resume an existing one from [the dashboard](https://github.com/codespaces). Check included usage and spending limits first.
 2. The startup script builds the web service, runs migrations and seeds a separate PostgreSQL volume. To retry startup run `bash .devcontainer/start.sh` in the Codespace.

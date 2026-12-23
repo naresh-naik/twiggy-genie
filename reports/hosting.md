@@ -22,4 +22,14 @@ The first two-server run had 15 test failures and scored 10/40 on the evaluation
 
 Requests alternated between two servers in Vercel mode sharing one PostgreSQL database. All 148 tests passed there and on a normal single server, counting the double-submit rerun. The browser checks passed. The evaluation stayed at 35/40 with no violations.
 
-**Status** — Tested locally. Not yet deployed or verified on Vercel.
+## Public deployment on Vercel
+
+Live at https://twiggy-genie-lilac.vercel.app in Singapore, beside the database.
+
+| Problem on the first deploys | Fix |
+|---|---|
+| Vercel served the repository as static files and did not run the app | vercel.json names the fastapi framework |
+| The app crashed because Vercel installed from pyproject.toml, which holds only tool settings | .vercelignore leaves it out, so requirements.txt is used. .python-version pins 3.12 |
+
+On the public address 147 tests passed and one was skipped, because the double-submit test needs its own database. Five browser checks and check_remote.py passed. The evaluation stayed at 35/40 with no violations. Chat averaged 824 ms per case with a p95 of 1190 ms.
+

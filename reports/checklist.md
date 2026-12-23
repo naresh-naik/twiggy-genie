@@ -21,7 +21,7 @@ The first version of the shellfish test looked for a dish that Bengaluru does no
 - Every allergen, diet, budget, closed-restaurant, injection, replay and cross-user trap was rejected.
 - The evaluation repeated at 35/40 with zero observed violations.
 
-**Decision** — Ready locally. The public Codespace still needs this version and a fresh remote check. The real hidden tests are unknown.
+**Decision** — Ready. The public checks later passed on Vercel, as recorded in [hosting.md](hosting.md). The real hidden tests are unknown.
 
 ## Public deployment · Broken buttons found and fixed
 
