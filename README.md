@@ -2,7 +2,16 @@
 
 [Open the GitHub Pages walkthrough](https://naresh-naik.github.io/twiggy-genie/) · [M3–M6 audit](reports/m3-m6.md)
 
-The public site replays five recorded conversations without collecting credentials. Run Docker for interactive ordering, shared carts, live chat and the MCP endpoint.
+[Interactive Genie](https://twiggy-mcp-demo-vxpwg4pgw7rhwwgw-8000.app.github.dev/) · [Health](https://twiggy-mcp-demo-vxpwg4pgw7rhwwgw-8000.app.github.dev/health) · [Deployment evidence](reports/codespaces.md)
+
+The GitHub Pages walkthrough replays five conversations. The interactive Codespace runs during scheduled demos and stops after 30 minutes of inactivity. If health redirects or fails, use the Docker instructions below or ask the owner to resume the demo. Use synthetic profiles and simulated orders only.
+
+| Evaluator setting | Value |
+|---|---|
+| Base URL | `https://twiggy-mcp-demo-vxpwg4pgw7rhwwgw-8000.app.github.dev` |
+| Transport | Streamable HTTP at `/mcp` |
+| Authentication | POST a profile to `/api/eval/token` and use the returned bearer token |
+| Test command | `python tests/check_remote.py` with BASE_URL set to the running origin |
 
 A simulated food-delivery service for six Indian cities. Order through the browser or connect a remote MCP client to the same eight commerce tools. Python 3.12, FastAPI, the official MCP Python SDK, PostgreSQL and plain HTML, CSS and JavaScript.
 

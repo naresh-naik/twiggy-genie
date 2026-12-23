@@ -41,7 +41,7 @@ def publish(name):
     check = (
         "cd /workspaces/twiggy-genie && "
         "(curl -fsS http://127.0.0.1:8000/health || "
-        "bash .devcontainer/start.sh >/dev/null) && "
+        f"CODESPACE_NAME={name} bash .devcontainer/start.sh >/dev/null) && "
         "curl -fsS http://127.0.0.1:8000/health"
     )
     gh("codespace", "ssh", "-c", name, "--", check, timeout=420)

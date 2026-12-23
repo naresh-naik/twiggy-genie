@@ -17,3 +17,15 @@ GitHub granted the CLI codespace scope. The account API listed an available work
 ## Recovery attempt
 
 The West Europe workspace transitioned from ShuttingDown through Starting to Available. The GitHub API worked, but SSH and the separate port visibility command failed at the regional tunnel service. A new tunnel still failed the TLS handshake. External health returned HTTP 302. Local MCP verification passed. The recovery command in tests/publish_demo.py passed mocked lifecycle and repository checks. Its live run remains blocked before publication. Retry from a connection that can reach GitHub Codespaces tunnels.
+
+## Successful remote verification and restart limits
+
+The regional connection recovered. The forwarded port was initially private and no container was listening. The noninteractive SSH session lacked CODESPACE_NAME. Passing the validated name to the startup script fixed the launch. Docker created the database and the web service, which verified 120 restaurants, 3,000 dishes and 40 intents. Only port 8000 was published.
+
+The external root returned HTTP 200. The standalone check passed without a GitHub login, including anonymous rejection, fresh token issuance, eight typed tools and a cart read. Both test_mcp_live and test_live_chat_double_confirmation passed remotely in 15.78 seconds. They exercised all eight tools, cross-user isolation, replay rejection, cancellation and the two-step approval flow.
+
+After a later idle shutdown, the endpoint returned 404. Restarting the Codespace restored its Available state, but the port redirected with 302 and CLI tunnel requests timed out again. Available alone does not establish public readiness. For a demo, run the following from the repository root with its Python dependencies and the owner's authenticated GitHub CLI, then check the URL immediately before evaluation.
+
+```sh
+python tests/publish_demo.py twiggy-mcp-demo-vxpwg4pgw7rhwwgw
+```
