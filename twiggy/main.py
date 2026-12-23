@@ -28,28 +28,46 @@ from .db import Session
 
 def advance():
     with Session.begin() as db:
-        commerce.tick(db)
+        return commerce.tick(db)
 
 
 async def simulator():
+    """Tick every second while orders are in progress. Otherwise let the database sleep."""
     while True:
+        seen = tools.Activity.version
         try:
-            await run_in_threadpool(advance)
+            active = await run_in_threadpool(advance)
         except Exception:
             logging.getLogger(__name__).exception("Simulator tick failed")
+            await asyncio.sleep(5)
+            continue
+        if active:
+            tools.Activity.version += 1
+        while not active and tools.Activity.version == seen:
+            await asyncio.sleep(1)
         await asyncio.sleep(1)
+
+
+async def stay_awake():
+    """Render's free plan stops a service after 15 minutes without a visit, so visit /health."""
+    url = os.getenv("RENDER_EXTERNAL_URL")
+    async with httpx.AsyncClient(timeout=30) as client:
+        while url:
+            await asyncio.sleep(600)
+            with suppress(httpx.HTTPError):
+                await client.get(url + "/health")
 
 
 @asynccontextmanager
 async def lifespan(app):
     async with tools.manager.run():
-        task = asyncio.create_task(simulator())
+        tasks = [asyncio.create_task(job()) for job in (simulator, stay_awake)]
         try:
             yield
         finally:
-            task.cancel()
-            with suppress(asyncio.CancelledError):
-                await task
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
 
 
 app = FastAPI(lifespan=lifespan)
@@ -174,11 +192,13 @@ def usual(request: Request):
 
 @app.get("/api/orders/events")
 async def events(request: Request):
+    version = tools.Activity.version
     first = await run_in_threadpool(orders, request)
 
     async def changes():
         result = first
         previous = None
+        seen = version
         while True:
             if result != previous:
                 yield "data: " + json.dumps(result) + "\n\n"
@@ -186,6 +206,9 @@ async def events(request: Request):
             else:
                 yield ": keepalive\n\n"
             await asyncio.sleep(2)
+            if seen == tools.Activity.version:
+                continue
+            seen = tools.Activity.version
             try:
                 result = await run_in_threadpool(orders, request)
             except HTTPException:

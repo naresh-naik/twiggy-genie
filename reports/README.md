@@ -41,3 +41,5 @@ For the walkthrough, start with the two-approval transaction in [architecture](.
 [Bonus audit · Voice, Hinglish, group orders and meal ideas](bonus.md)
 
 [Checklist audit · Clean build and hidden-test rehearsal](checklist.md)
+
+[Always-on hosting · Render and Neon](hosting.md)

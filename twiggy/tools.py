@@ -162,10 +162,19 @@ contracts = {
 }
 
 
+class Activity:
+    """Counts possible order changes, so idle loops can skip the database. One worker only."""
+
+    version = 0
+
+
 def execute(raw, name, args):
     with Session.begin() as db:
         user = identify(db, raw, True)
-        return run(db, user, name, args)
+        result = run(db, user, name, args)
+    if name in ("place_order", "cancel_order", "track_order"):
+        Activity.version += 1
+    return result
 
 
 server = Server("Twiggy")

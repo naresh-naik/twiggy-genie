@@ -146,6 +146,16 @@ Start a cart, expand Group order and create an invite. Send the private link onl
 
 GitHub Pages hosts the recorded walkthrough. Local Docker and GitHub Codespaces support the interactive service.
 
+### Always-on hosting with Render and Neon
+
+[render.yaml](render.yaml) runs the Docker image on Render's free plan. Neon provides the permanent PostgreSQL database.
+
+1. Create a free project at [Neon](https://neon.com) in Singapore and copy its connection string.
+2. Open [the Render Blueprint page](https://dashboard.render.com/blueprint/new?repo=https://github.com/naresh-naik/twiggy-genie), sign in and paste that string as DATABASE_URL. Never commit it.
+3. Run `BASE_URL=https://YOUR-SERVICE.onrender.com python tests/check_remote.py`.
+
+Render stops a free service after 15 minutes without a visit, so the app visits its own /health every ten minutes. One service fits the 750 free hours per month. The app queries the database only when used or while an order is in progress, which protects Neon's 100 free compute hours. Restarts skip the dataset download once the catalogue is loaded. Set RESEED=1 to refresh it.
+
 ### Live demo on GitHub Codespaces
 
 1. Open [a Twiggy Codespace](https://github.com/codespaces/new?repo=naresh-naik%2Ftwiggy-genie) or resume an existing one from [the dashboard](https://github.com/codespaces). Check included usage and spending limits first.

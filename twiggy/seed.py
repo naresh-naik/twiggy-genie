@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import zipfile
 from collections import Counter
 from pathlib import Path
@@ -39,6 +40,11 @@ def load():
 
 
 def seed():
+    # A restart must not depend on the download. Set RESEED=1 to refresh an existing catalogue.
+    with Session() as db:
+        complete = (db.query(Restaurant).count(), db.query(Dish).count()) == (120, 3000)
+    if complete and not os.getenv("RESEED"):
+        return print("Catalogue already present")
     restaurants, dishes, _ = load()
     with Session.begin() as db:
         for model, rows in [(Restaurant, restaurants), (Dish, dishes)]:

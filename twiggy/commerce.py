@@ -462,12 +462,12 @@ def usual_orders(db, user, rules):
 
 
 def tick(db):
-    for o in db.scalars(
-        select(Order)
-        .where(Order.status.not_in(("DELIVERED", "CANCELLED")))
-        .with_for_update(skip_locked=True)
-    ):
+    """Advance every order in progress. Return whether any may still change."""
+    active = Order.status.not_in(("DELIVERED", "CANCELLED"))
+    for o in db.scalars(select(Order).where(active).with_for_update(skip_locked=True)):
         advance(o)
+    db.flush()
+    return db.scalar(select(Order.id).where(active).limit(1)) is not None
 
 
 def run(db, user, name, args):
