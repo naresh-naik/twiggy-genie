@@ -29,3 +29,7 @@ After a later idle shutdown, the endpoint returned 404. Restarting the Codespace
 ```sh
 python tests/publish_demo.py twiggy-mcp-demo-vxpwg4pgw7rhwwgw
 ```
+
+## Recovery verified after idle shutdown
+
+The next run of tests/publish_demo.py restored public access on port 8000. GitHub CLI reported the port as public. An external client received HTTP 200 from the web app and health endpoint. The anonymous MCP request was rejected as expected. A fresh profile received a token, discovered all eight typed tools and read its empty cart. The remote MCP lifecycle and chat double-confirmation tests both passed in 16.89 seconds. The configured 30-minute idle timeout still applies. Recheck health before evaluation.
