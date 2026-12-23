@@ -22,3 +22,9 @@ The first version of the shellfish test looked for a dish that Bengaluru does no
 - The evaluation repeated at 35/40 with zero observed violations.
 
 **Decision** — Ready locally. The public Codespace still needs this version and a fresh remote check. The real hidden tests are unknown.
+
+## Public deployment · Broken buttons found and fixed
+
+The remote MCP tests passed while the public web page was unusable. GitHub's tunnel rewrites the browser's origin to https://localhost:8000. The app expected http://localhost:8000 and refused its own app.js with HTTP 403, so no button worked. MCP clients send no Origin header, which is why those tests missed it. The guard now compares host and port and ignores the scheme. tests/test_origin.py covers the rewritten origin and confirms that foreign origins are still refused.
+
+GitHub shows browser visitors a one-time warning page. They must click Continue. MCP clients are not affected.

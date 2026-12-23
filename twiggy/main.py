@@ -9,6 +9,7 @@ import weakref
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager, suppress
 from typing import Annotated
+from urllib.parse import urlsplit
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -73,9 +74,11 @@ limits = defaultdict(deque)
 @app.middleware("http")
 async def guard(request: Request, call_next):
     origin = request.headers.get("origin")
+    # Compare hosts, not schemes. GitHub's TLS tunnel rewrites our origin to https://localhost:8000
+    # while the app itself is reached over plain HTTP.
     if (
         origin
-        and origin != str(request.base_url).rstrip("/")
+        and urlsplit(origin).netloc != request.url.netloc
         and origin != os.getenv("PUBLIC_ORIGIN")
     ):
         return JSONResponse({"detail": "Invalid origin"}, 403)
