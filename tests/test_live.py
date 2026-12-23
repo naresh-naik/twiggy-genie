@@ -26,17 +26,22 @@ def test_sessions():
             client.post("/mcp", headers={"Authorization": "Bearer invalid"}, json={}).status_code
             == 401
         )
-        client.post("/api/signup", json=credentials | {"profile": PROFILE}).raise_for_status()
-        cookie = client.cookies["twiggy"]
+        signup = client.post("/api/signup", json=credentials | {"profile": PROFILE})
+        token = signup.raise_for_status().json()["token"]
+        # A tunnel may replay one visitor's cookies to another. Neither set nor accept them.
+        assert "twiggy" not in signup.headers.get("set-cookie", "")
+        assert client.get("/api/profile", headers={"Cookie": f"twiggy={token}"}).status_code == 401
+        client.headers["Authorization"] = "Bearer " + token
         assert client.get("/api/profile").json()["diet"] == "veg"
         assert client.patch("/api/profile", json={"budget": 410}).json()["budget"] == 410
         client.post("/api/logout").raise_for_status()
-        assert client.get("/api/profile", headers={"Cookie": f"twiggy={cookie}"}).status_code == 401
+        assert client.get("/api/profile").status_code == 401
         assert (
             client.post("/api/login", json=credentials | {"password": "incorrect"}).status_code
             == 401
         )
-        client.post("/api/login", json=credentials).raise_for_status()
+        login = client.post("/api/login", json=credentials).raise_for_status().json()
+        client.headers["Authorization"] = "Bearer " + login["token"]
         assert client.get("/api/profile").json()["budget"] == 410
         client.post("/api/logout").raise_for_status()
 

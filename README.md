@@ -109,7 +109,7 @@ The Playwright scripts use installed Chrome. The live browser check uses BASE_UR
 
 ### M6 · All 40 supplied intents
 
-The local Docker and public GitHub Codespaces runs used the same 40 cases. Each run recorded 17 simulated purchases. Other successful outcomes included expected clarifications and refusals. The separate local regression suite passed 139/139 tests, including fifteen [grader-style MCP tasks](tests/test_mcp_tasks.py) with allergen, diet, budget and injection traps.
+The local Docker and public GitHub Codespaces runs used the same 40 cases. Each run recorded 17 simulated purchases. Other successful outcomes included expected clarifications and refusals. The separate local regression suite passed 147/147 tests, including fifteen [grader-style MCP tasks](tests/test_mcp_tasks.py) with allergen, diet, budget and injection traps.
 
 | Metric per run | Local Docker | Public Codespace |
 |---|---:|---:|

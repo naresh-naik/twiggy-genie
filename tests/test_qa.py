@@ -115,13 +115,14 @@ def test_grouped_allergens(phrase, excluded):
 
 
 def test_stale_tab(diner):
-    token = diner.headers.pop("Authorization").split()[1]
-    diner.cookies.set("twiggy", token)
     first = say(diner, "order dosa")[0]
     second = say(diner, "make it two")[0]
     assert first["review_ref"] != second["review_ref"]
     stale = diner.post("/api/chat", json={"text": "yes", "review_ref": first["review_ref"]})
     assert stale.status_code == 409
+    # The web app sends an empty reference when no review is on screen.
+    blank = diner.post("/api/chat", json={"text": "yes", "review_ref": ""})
+    assert blank.status_code == 409
     assert not orders(diner)
     accepted = diner.post("/api/chat", json={"text": "yes", "review_ref": second["review_ref"]})
     accepted.raise_for_status()

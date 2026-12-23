@@ -13,7 +13,7 @@ with sync_playwright() as pw:
     )
 
     def member(url, guest=False):
-        page = browser.new_page()
+        page = browser.new_page(bypass_csp=True)  # wait_for_function evaluates a string
         page.add_init_script("""window.SpeechRecognition = class {
           start() { setTimeout(()=>{this.onresult({results:[[{transcript:this.lang==='hi-IN'?'मुझे एक डोसा चाहिए':'order dosa'}]]});this.onend()},10) }
         };

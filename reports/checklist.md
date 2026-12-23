@@ -28,3 +28,11 @@ The first version of the shellfish test looked for a dish that Bengaluru does no
 The remote MCP tests passed while the public web page was unusable. GitHub's tunnel rewrites the browser's origin to https://localhost:8000. The app expected http://localhost:8000 and refused its own app.js with HTTP 403, so no button worked. MCP clients send no Origin header, which is why those tests missed it. The guard now compares host and port and ignores the scheme. tests/test_origin.py covers the rewritten origin and confirms that foreign origins are still refused.
 
 GitHub shows browser visitors a one-time warning page. They must click Continue. MCP clients are not affected.
+
+## Public deployment · Sessions shared between visitors
+
+**Found** — With several browsers active, one customer's cart showed another customer's quantity. A direct check sent requests without any cookie to the public address. Four of twelve returned another visitor's profile. The same check on the local service returned none, so the GitHub tunnel was attaching one visitor's cookie to other visitors' requests. Bearer tokens stayed separate. Port 8000 was made private during the fix.
+
+**Fix** — Cookies are no longer set or accepted. The web app sends a bearer token like any MCP client and reads live order events with fetch, because EventSource cannot send that header. The token is kept in browser storage, which scripts can read, so a content security policy allows only our own script file. The stale-tab protection no longer depends on cookies. The web app always sends a review reference, and an empty one is refused.
+
+**Regression tests** — tests/test_isolation.py interleaves three users with anonymous requests. tests/test_live.py confirms that no session cookie is set or accepted.

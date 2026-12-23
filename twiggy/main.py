@@ -60,7 +60,9 @@ app.mount("/static", StaticFiles(directory="static"))
 
 @app.get("/")
 def index():
-    return FileResponse("static/index.html")
+    # The session token lives in browser storage, so only our own script file may run.
+    policy = "script-src 'self'; object-src 'none'; base-uri 'none'"
+    return FileResponse("static/index.html", headers={"Content-Security-Policy": policy})
 
 
 @app.get("/health")
@@ -303,9 +305,9 @@ async def chat(request: Request, body: Chat):
     if lock.locked():
         raise HTTPException(409, "A turn is still running. Wait for the reply.")
     if pending and genie.affirmative(body.text):
-        browser = not request.headers.get("authorization", "").lower().startswith("bearer ")
+        # The web app always sends review_ref, empty when no review is on screen.
         # A duplicate first yes can arrive after issuance of the second challenge.
-        require_ref = browser or pending.get("extra") or body.review_ref is not None
+        require_ref = pending.get("extra") or body.review_ref is not None
         if pending.get("session") != auth.digest(raw) or (
             require_ref and body.review_ref != expected
         ):

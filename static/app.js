@@ -20,14 +20,20 @@ function message(text, style = 'reply') {
   feed.scrollTop = feed.scrollHeight;
   return element;
 }
+// A bearer token instead of a cookie. The Codespaces tunnel can mix cookies between visitors.
+const session = {
+  get: () => localStorage.getItem('twiggy'),
+  set: token => token ? localStorage.setItem('twiggy', token) : localStorage.removeItem('twiggy'),
+  headers: () => session.get() ? {Authorization:'Bearer ' + session.get()} : {}
+};
 async function api(path, body, method = body ? 'POST' : 'GET') {
   const response = await fetch('/api/' + path, {
-    method, headers: {'Content-Type':'application/json'}, body:JSON.stringify(body)
+    method, headers: {'Content-Type':'application/json', ...session.headers()}, body:JSON.stringify(body)
   });
   if (response.ok && path === 'chat') return response;
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    if (response.status === 401 && profile) location.reload();
+    if (response.status === 401 && profile) { session.set(null); location.reload(); }
     const detail = data.detail;
     throw Error(Array.isArray(detail) ? detail.map(d => d.msg).join(', ') : detail || 'Please try again.');
   }
@@ -64,7 +70,7 @@ $('#account').onclick = () => openForm(profile ? 'profile' : 'login');
 $('#join').onclick = $('#edit').onclick = $('#location').onclick = () => openForm(profile ? 'profile' : 'signup');
 $('#alternate').onclick = async () => {
   if (mode !== 'profile') return openForm(mode === 'signup' ? 'login' : 'signup');
-  try { await api('logout', {}); location.reload(); }
+  try { await api('logout', {}); session.set(null); location.reload(); }
   catch (err) { $('#error').textContent = err.message; }
 };
 form.elements.city.onchange = () => {
@@ -83,7 +89,10 @@ form.onsubmit = async event => {
       prefs.allergens = data.getAll('allergens');
     }
     if (mode === 'profile') await api('profile', prefs, 'PATCH');
-    else await api(mode, {email, password, profile:mode === 'signup' ? prefs : undefined});
+    else {
+      const account = await api(mode, {email, password, profile:mode === 'signup' ? prefs : undefined});
+      session.set(account.token);
+    }
     $('#modal').close();
     form.reset();
     disableReviews();
@@ -157,7 +166,7 @@ async function send(text) {
   input.value = text;
   if (!profile) return openForm('login');
   busy = true;
-  const review_ref = reviewRef;
+  const review_ref = reviewRef ?? '';
   disableReviews();
   input.value = '';
   $('#send').disabled = true;
@@ -264,14 +273,14 @@ if (Recognition) {
   };
 }
 function watchOrders() {
-  events?.close();
-  events = new EventSource('/api/orders/events');
+  events?.abort();
+  events = new AbortController();
   // A buffering proxy can hold an SSE response indefinitely. Fall back to snapshots.
   clearTimeout(fallback);
   const stream = events;
   async function poll() {
     if (stream !== events) return;
-    stream.close();
+    stream.abort();
     try {
       const snapshot = await api('orders');
       if (stream === events) renderStatus(snapshot);
@@ -281,10 +290,30 @@ function watchOrders() {
     if (stream === events) fallback = setTimeout(poll, 3000);
   }
   fallback = setTimeout(poll, 4500);
-  stream.onmessage = event => {
-    clearTimeout(fallback);
-    renderStatus(JSON.parse(event.data));
-  };
+  // EventSource cannot send an Authorization header, so read the same event stream with fetch.
+  async function listen() {
+    while (!stream.signal.aborted) {
+      try {
+        const response = await fetch('/api/orders/events', {headers:session.headers(), signal:stream.signal});
+        if (!response.ok) return;
+        const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+        let buffer = '';
+        while (true) {
+          const {value, done} = await reader.read();
+          if (done) break;
+          buffer += value;
+          const parts = buffer.split('\n\n');
+          buffer = parts.pop();
+          for (const part of parts.filter(p => p.startsWith('data: '))) {
+            clearTimeout(fallback);
+            renderStatus(JSON.parse(part.slice(6)));
+          }
+        }
+      } catch { /* Reconnect below unless this stream was replaced. */ }
+      await new Promise(resolve => setTimeout(resolve, 2000));
+    }
+  }
+  listen();
   function renderStatus({orders}) {
     const [latest] = orders;
     if (!latest) return;

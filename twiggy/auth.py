@@ -1,12 +1,11 @@
 import hashlib
-import os
 import secrets
 import time
 from typing import Literal
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
@@ -78,10 +77,11 @@ def issue(db, user):
 
 
 def credential(request: Request):
+    """Bearer only. Some tunnels share cookies between visitors, so a cookie never identifies one."""
     header = request.headers.get("authorization", "")
     if header.lower().startswith("bearer "):
         return header[7:]
-    return request.cookies.get("twiggy", "")
+    return ""
 
 
 def identify(db, raw, lock=False):
@@ -100,21 +100,12 @@ def evaluate(profile: Profile):
         return {"token": issue(db, user)}
 
 
-def signed_in(db, user, request, response):
-    response.set_cookie(
-        "twiggy",
-        issue(db, user),
-        max_age=86400,
-        httponly=True,
-        secure=request.url.scheme == "https"
-        or os.getenv("PUBLIC_ORIGIN", "").startswith("https://"),
-        samesite="strict",
-    )
-    return user.profile
+def signed_in(db, user):
+    return user.profile | {"token": issue(db, user)}
 
 
 @router.post("/signup")
-def signup(body: Signup, request: Request, response: Response):
+def signup(body: Signup):
     try:
         with Session.begin() as db:
             user = User(
@@ -123,28 +114,27 @@ def signup(body: Signup, request: Request, response: Response):
                 profile=body.profile.normalized(),
             )
             db.add(user)
-            return signed_in(db, user, request, response)
+            return signed_in(db, user)
     except IntegrityError:
         raise HTTPException(409, "Email already registered.")
 
 
 @router.post("/login")
-def login(body: Login, request: Request, response: Response):
+def login(body: Login):
     with Session.begin() as db:
         user = db.scalar(select(User).where(User.email == body.email.lower()))
         try:
             if hasher.verify(user.password if user else DECOY, body.password) and user:
-                return signed_in(db, user, request, response)
+                return signed_in(db, user)
         except VerificationError:
             pass
         raise HTTPException(401, "Invalid email or password.")
 
 
 @router.post("/logout")
-def logout(request: Request, response: Response):
+def logout(request: Request):
     with Session.begin() as db:
         db.execute(delete(Token).where(Token.digest == digest(credential(request))))
-    response.delete_cookie("twiggy")
     return {"ok": True}
 
 

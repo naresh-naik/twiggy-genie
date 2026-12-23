@@ -21,7 +21,9 @@ with sync_playwright() as pw:
                 "password": secrets.token_urlsafe(18),
                 "profile": {"city": city, "diet": diet, "budget": 500},
             }
-            assert context.request.post(BASE + "/api/signup", data=account).ok
+            token = context.request.post(BASE + "/api/signup", data=account).json()["token"]
+            context.add_init_script(f"localStorage.setItem('twiggy', {json.dumps(token)})")
+            auth = {"Authorization": "Bearer " + token}
             page = context.new_page()
             with page.expect_response(lambda r: r.url.endswith("/api/restaurants")):
                 page.goto(BASE)
@@ -32,7 +34,9 @@ with sync_playwright() as pw:
                 page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
                 expect(chip).to_contain_text(period)
                 idea = chip.inner_text().split(" · ")[1]
-                reply = context.request.post(BASE + "/api/chat", data={"text": "Suggest " + idea})
+                reply = context.request.post(
+                    BASE + "/api/chat", data={"text": "Suggest " + idea}, headers=auth
+                )
                 text = "".join(json.loads(x).get("text", "") for x in reply.text().splitlines())
                 assert "One option" in text, (city, diet, period, idea, text)
                 checked += 1
