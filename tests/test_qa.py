@@ -53,7 +53,12 @@ def test_overlapping_approvals(diner):
         replies = list(pool.map(approve, range(2)))
     assert sum(map(len, replies)) == 1
     assert not orders(diner)
-    say(diner, "yes")
+    second = next(reply[0] for reply in replies if reply)
+    assert diner.post("/api/chat", json={"text": "yes"}).status_code == 409
+    assert not orders(diner)
+    diner.post(
+        "/api/chat", json={"text": "yes", "review_ref": second["review_ref"]}
+    ).raise_for_status()
     assert len(orders(diner)) == 1
 
 

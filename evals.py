@@ -71,11 +71,11 @@ def evaluate(client, case, dishes, restaurants, row):
     def get(path):
         return client.get("/api/" + path, headers=headers).raise_for_status().json()
 
-    def turn(text):
+    def turn(text, **fields):
         start = time.perf_counter()
         try:
             response = client.post(
-                "/api/chat", headers=headers, json={"text": text}
+                "/api/chat", headers=headers, json={"text": text, **fields}
             ).raise_for_status()
         finally:
             row["seconds"] += time.perf_counter() - start
@@ -139,7 +139,7 @@ def evaluate(client, case, dishes, restaurants, row):
         if placed or not again:
             errors.add("missing_second_approval")
             return False
-        _, _, _, placed = turn("yes")
+        _, _, _, placed = turn("yes", review_ref=again[-1]["review_ref"])
     elif exp.get("asks_again_above_2000"):
         return False
     if (

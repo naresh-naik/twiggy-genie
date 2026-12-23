@@ -291,8 +291,10 @@ async def chat(request: Request, body: Chat):
         raise HTTPException(409, "A turn is still running. Wait for the reply.")
     if pending and genie.affirmative(body.text):
         browser = not request.headers.get("authorization", "").lower().startswith("bearer ")
+        # A duplicate first yes can arrive after issuance of the second challenge.
+        require_ref = browser or pending.get("extra") or body.review_ref is not None
         if pending.get("session") != auth.digest(raw) or (
-            (browser or body.review_ref is not None) and body.review_ref != expected
+            require_ref and body.review_ref != expected
         ):
             raise HTTPException(409, "Please review the current cart in this session first.")
 

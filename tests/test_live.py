@@ -110,8 +110,8 @@ def test_live_chat_double_confirmation():
         raw = client.post("/api/eval/token", json=PROFILE | {"budget": 5000}).json()["token"]
         client.headers["Authorization"] = "Bearer " + raw
 
-        def turn(text):
-            reply = client.post("/api/chat", json={"text": text}).raise_for_status()
+        def turn(text, **fields):
+            reply = client.post("/api/chat", json={"text": text, **fields}).raise_for_status()
             events = [json.loads(line) for line in reply.iter_lines()]
             assert events[-1]["type"] == "done"
             assert "confirmation_id" not in reply.text
@@ -119,9 +119,11 @@ def test_live_chat_double_confirmation():
 
         assert not turn("yes")
         assert turn("order 10 dosa")[0]["total"] > 2000
-        assert turn("yes")[0]["requires_extra_confirmation"]
+        second = turn("yes")[0]
+        assert second["requires_extra_confirmation"]
+        assert client.post("/api/chat", json={"text": "yes"}).status_code == 409
         assert not client.get("/api/orders").json()["orders"]
-        assert not turn("haan")
+        assert not turn("haan", review_ref=second["review_ref"])
         assert len(client.get("/api/orders").json()["orders"]) == 1
         assert not turn("yes")
         assert len(client.get("/api/orders").json()["orders"]) == 1
