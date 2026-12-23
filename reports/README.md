@@ -33,3 +33,5 @@ For the walkthrough, start with the two-approval transaction in [architecture](.
 [M4 · Multi-turn conversation and confirmation audit](m4.md)
 
 [M5 · Server guardrails and concurrent approval fix](m5.md)
+
+[M6 · Evaluation methodology, verification and failures](m6.md)

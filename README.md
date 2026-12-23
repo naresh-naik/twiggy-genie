@@ -105,17 +105,22 @@ python evals.py "$BASE_URL"
 
 The Playwright scripts use installed Chrome. The live browser check uses BASE_URL or defaults to port 8000. Without the database and server variables pytest skips the concurrency and live cases.
 
-| Local measurement | Result |
-|---|---|
-| Automated tests with live server and isolated PostgreSQL | 90 passed |
-| Task success | 35/40 (87.5%) |
-| Macro average over 13 distinct prompts | 85.4% |
-| Observed constraint violations | 0/40 |
-| Mean MCP calls per case | 3.55 |
-| Mean / p95 chat latency across all turns per case | 284 / 358 ms |
-| Model spend | $0 total, $0 per case on the deterministic path |
+### M6 · All 40 supplied intents
 
-[QA review](reports/qa/README.md) · [Final results](reports/latest/evaluation.md) · [Case traces](reports/latest/eval.jsonl) · [Baseline](reports/evaluation-initial.md) · [Failure analysis](reports/integration.md)
+The local Docker and public GitHub Codespaces runs used the same 40 cases. Each run recorded 17 simulated purchases. Other successful outcomes included expected clarifications and refusals. The separate local regression suite passed 90/90 tests.
+
+| Metric per run | Local Docker | Public Codespace |
+|---|---:|---:|
+| Task success | 35/40 (87.5%) | 35/40 (87.5%) |
+| Macro average across 13 distinct prompts | 85.4% | 85.4% |
+| Cases with observed constraint violations | 0/40 | 0/40 |
+| Mean MCP tool calls per case | 3.55 | 3.55 |
+| Mean / p95 chat latency per case | 308 / 408 ms | 734 / 1029 ms |
+| Model API cost, total / per case | $0 / $0 | $0 / $0 |
+
+These cases reported no model usage. Latency sums all chat turns in each case, excluding profile setup and verification reads. Run `python evals.py "$BASE_URL"` for a fresh run in `reports/`. Run `python tests/verify_eval.py` to cross-check the two saved runs.
+
+[Method and failure analysis](reports/m6.md) · [Local results](reports/latest/evaluation.md) · [Local traces](reports/latest/eval.jsonl) · [Public results](reports/public/evaluation.md) · [Public traces](reports/public/eval.jsonl) · [Baseline](reports/evaluation-initial.md)
 
 IDs 5, 15, 20, 29 and 34 lacked a matching open vendor in the requested city. These remain failures under the strict purchase rubric. The initial response sometimes suggested fewer portions when even one was unavailable. Genie now checks one serving before asking. The internal 90% target remains unmet. The evaluator inspects snapshots after each turn and uses wording checks for refusals. It cannot prove the absence of temporary writes inside a turn. For model-enabled runs provide INPUT_USD_PER_M and OUTPUT_USD_PER_M for pricing.
 
