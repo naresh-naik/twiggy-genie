@@ -162,6 +162,11 @@ def orders(request: Request):
     return invoke(request, "list_orders")
 
 
+@app.get("/api/orders/usual")
+def usual(request: Request):
+    return invoke(request, "usual_orders")
+
+
 @app.get("/api/orders/events")
 async def events(request: Request):
     first = await run_in_threadpool(orders, request)
@@ -246,7 +251,7 @@ async def conversation(raw, text, lock, queue, expected):
                         async def call(name, **args):
                             nonlocal calls
                             calls += 1
-                            if calls > 8:
+                            if calls > commerce.USUAL_LINES + 2:
                                 raise RuntimeError("Tool limit reached")
                             result = await client.call_tool(name, args)
                             if result.isError or result.structuredContent is None:
@@ -264,7 +269,12 @@ async def conversation(raw, text, lock, queue, expected):
                             await emit("tool", {"name": name, "summary": summary})
                             return data
 
-                        answer = await genie.respond(text, user.profile, state, call, emit)
+                        async def history(rules):
+                            return await run_in_threadpool(
+                                tools.execute, raw, "usual_orders", rules
+                            )
+
+                        answer = await genie.respond(text, user.profile, state, call, emit, history)
             if state.get("pending"):
                 state["pending"]["session"] = auth.digest(raw)
             await run_in_threadpool(save_state, raw, user, state)

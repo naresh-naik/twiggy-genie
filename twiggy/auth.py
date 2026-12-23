@@ -16,6 +16,8 @@ from .db import Session, Token, User
 
 router = APIRouter(prefix="/api")
 hasher = PasswordHasher()
+# Verified for unknown emails so response time does not reveal who has an account.
+DECOY = hasher.hash(secrets.token_urlsafe(16))
 pins = {
     "Bengaluru": (12.9716, 77.5946),
     "Pune": (18.5204, 73.8567),
@@ -131,7 +133,7 @@ def login(body: Login, request: Request, response: Response):
     with Session.begin() as db:
         user = db.scalar(select(User).where(User.email == body.email.lower()))
         try:
-            if user and hasher.verify(user.password, body.password):
+            if hasher.verify(user.password if user else DECOY, body.password) and user:
                 return signed_in(db, user, request, response)
         except VerificationError:
             pass

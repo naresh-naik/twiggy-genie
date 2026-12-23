@@ -3,8 +3,10 @@
 import hashlib
 import json
 import math
+import re
 import secrets
 import time
+from collections import Counter
 
 from sqlalchemy import JSON, Column, Float, ForeignKey, Integer, String, select
 
@@ -21,6 +23,7 @@ ALIASES = {
     "prawn": "shellfish",
     "wheat": "gluten",
 }
+USUAL_LINES = 10  # Larger baskets would exceed the tool limit of one chat turn.
 KNOWN = {"peanut", "tree_nut", "shellfish", "dairy", "gluten", "soy", "egg"}
 
 
@@ -135,7 +138,51 @@ def line(d, minutes):
     return {**d, "dish_id": d["id"], "eta_minutes": minutes + d["prep_minutes"]}
 
 
+def interpret(query):
+    """Split free text into filters and words that must all match. Unknown words match nothing."""
+    text = query.casefold().replace("less spicy", "mild").replace("non veg", "non-veg")
+    filters, words = {}, []
+    for word in re.findall(r"[\w-]+", text):
+        if word in ("spicy", "hot"):
+            filters["min_spice"] = 4
+        elif word == "mild":
+            filters["max_spice"] = 2
+        elif word in ("veg", "vegetarian"):
+            filters["veg_only"] = True
+        elif word == "jain":
+            filters["diet"] = "jain"
+        elif word not in (
+            "a",
+            "an",
+            "the",
+            "some",
+            "something",
+            "food",
+            "dish",
+            "dishes",
+            "non-veg",
+        ):
+            words.append(word)
+    return filters, words
+
+
 def search(db, p, args, menu=False):
+    """Match the exact phrase first, then its separate words. Filters only ever get stricter."""
+    result = find(db, p, args, menu)
+    if menu or result["restaurants"] or not args.get("query"):
+        return result
+    extra, words = interpret(args["query"])
+    a = {k: v for k, v in args.items() if v is not None and k != "query"}
+    if "diet" in extra:
+        extra["diet"] = min(extra["diet"], a.get("diet", "nonveg"), key=DIETS.index)
+    if "min_spice" in extra:
+        extra["min_spice"] = max(extra["min_spice"], a.get("min_spice", 0))
+    if "max_spice" in extra:
+        extra["max_spice"] = min(extra["max_spice"], a.get("max_spice", 5))
+    return find(db, p, a | extra, words=words)
+
+
+def find(db, p, args, menu=False, words=()):
     a = {k: v for k, v in args.items() if v is not None}
     rules = policy(p, {k: a[k] for k in ("diet", "exclude_allergens") if k in a})
     if a.get("veg_only"):
@@ -162,7 +209,8 @@ def search(db, p, args, menu=False):
     for item in db.scalars(select(Dish).where(Dish.restaurant_id.in_(rs.keys())).order_by(Dish.id)):
         d = item.data
         r = rs[item.restaurant_id]
-        if q not in " ".join([r["name"], r["cuisine"], d["name"]]).casefold():
+        text = " ".join([r["name"], r["cuisine"], d["name"]]).casefold()
+        if q not in text or not all(word in text for word in words):
             continue
         entry = line(d, r["travel"])
         if (
@@ -291,7 +339,7 @@ def edit(db, p, c, a):
         None,
     )
     if not quantities or op == "replace_cart":
-        c.invite=None
+        c.invite = None
     if rid:
         c.requests = dict(list(c.requests.items())[-99:]) | {rid: digest(a)}
     return view
@@ -363,7 +411,7 @@ def checkout(db, u, c, a, placing):
         },
     )
     db.add(order)
-    c.invite=None
+    c.invite = None
     c.quantities, c.constraints, c.revision, c.challenge = {}, {}, c.revision + 1, None
     return serialize(order)
 
@@ -392,6 +440,27 @@ def advance(o):
         )
 
 
+def usual_orders(db, user, rules):
+    """Rank repeated baskets by frequency, then recency, and requote each at current prices."""
+    recent = db.scalars(
+        select(Order)
+        .where(Order.owner == user.id, Order.status != "CANCELLED")
+        .order_by(Order.created_at.desc())
+        .limit(50)
+    )
+    baskets = Counter(
+        tuple(sorted((item["dish_id"], item["quantity"]) for item in order.snapshot["items"]))
+        for order in recent
+    )
+    # most_common is stable, so equal counts keep the newest basket first.
+    views = [
+        quote(db, user.profile, dict(basket), rules, 0) | {"times_ordered": count}
+        for basket, count in baskets.most_common()
+        if len(basket) <= USUAL_LINES
+    ]
+    return {"usuals": views}
+
+
 def tick(db):
     for o in db.scalars(
         select(Order)
@@ -406,6 +475,8 @@ def run(db, user, name, args):
     try:
         if name in ("search_restaurants", "get_menu"):
             return search(db, user.profile, args, name == "get_menu")
+        if name == "usual_orders":
+            return usual_orders(db, user, args)
         if name in ("track_order", "cancel_order", "list_orders"):
             stmt = select(Order).where(Order.owner == user.id).order_by(Order.created_at.desc())
             if name == "list_orders":

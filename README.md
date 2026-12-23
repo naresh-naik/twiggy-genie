@@ -30,9 +30,9 @@ export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
 docker compose up --build
 ```
 
-Open [Genie](http://127.0.0.1:8000/) and [the HTTP API explorer](http://127.0.0.1:8000/docs). The first start downloads the [assignment archive](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip), verifies its SHA-256 and seeds 120 restaurants and 3,000 dishes. If offline, put 1797832421911-twiggy_genie_v1.zip at the repo root before building. Repeated seeds preserve IDs. The ZIP is excluded from Git.
+Open [Genie](http://127.0.0.1:8000/) and [the HTTP API explorer](http://127.0.0.1:8000/docs). The first start downloads the [assignment archive](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip), verifies its SHA-256 and seeds 120 restaurants and 3,000 dishes. If offline, put 1797832421911-twiggy_genie_v1.zip at the repo root before building. Repeated seeds preserve IDs. The ZIP is excluded from Git. On macOS build from an internal disk, because Docker cannot read the hidden ._ files that macOS adds to some external drives.
 
-Try a synthetic Bengaluru vegetarian profile with a ₹1,200 budget. Send “Order a vegetarian dosa”, then “make it two”. Inspect the new quote and reply “yes”. Follow the status or cancel before preparation. “My usual” can revalidate a previous single-line chat order. Use synthetic details only. No payments or deliveries occur.
+Try a synthetic Bengaluru vegetarian profile with a ₹1,200 budget. Send “Order a vegetarian dosa”, then “make it two”. Inspect the new quote and reply “yes”. Follow the status or cancel before preparation. “My usual” rebuilds your most repeated past order after checking it against your current profile. Use synthetic details only. No payments or deliveries occur.
 
 ## Run with Python
 
@@ -74,7 +74,7 @@ In other clients choose Streamable HTTP, the same /mcp URL and the Authorization
 
 | Tool | Example input | Expected behavior |
 |---|---|---|
-| search_restaurants | {"query":"dosa","max_price":350} | Eligible dishes and delivery estimates |
+| search_restaurants | {"query":"dosa","max_price":350} | Eligible dishes and delivery estimates. Free text such as “spicy paneer” also works |
 | get_menu | {"restaurant_id":"R001"} | Menu with eligibility and blockers |
 | add_to_cart | {"dish_id":"D0001","quantity":1} | Priced cart. Also supports set, remove, swap and replace_cart |
 | view_cart | {} | Lines, total, revision and ETA |
@@ -99,6 +99,8 @@ python -m pytest -q
 python tests/ui_smoke.py
 python tests/ui_live.py
 python tests/ui_group.py
+python tests/ui_good_to_have.py
+python tests/ui_ideas.py
 python tests/pages.py
 python evals.py "$BASE_URL"
 ```
@@ -107,7 +109,7 @@ The Playwright scripts use installed Chrome. The live browser check uses BASE_UR
 
 ### M6 · All 40 supplied intents
 
-The local Docker and public GitHub Codespaces runs used the same 40 cases. Each run recorded 17 simulated purchases. Other successful outcomes included expected clarifications and refusals. The separate local regression suite passed 90/90 tests.
+The local Docker and public GitHub Codespaces runs used the same 40 cases. Each run recorded 17 simulated purchases. Other successful outcomes included expected clarifications and refusals. The separate local regression suite passed 139/139 tests, including fifteen [grader-style MCP tasks](tests/test_mcp_tasks.py) with allergen, diet, budget and injection traps.
 
 | Metric per run | Local Docker | Public Codespace |
 |---|---:|---:|
@@ -127,6 +129,14 @@ IDs 5, 15, 20, 29 and 34 lacked a matching open vendor in the requested city. Th
 ### Chat approvals
 
 Clients calling `POST /api/chat` should send the latest preview’s `review_ref` with an explicit approval. This is required for browser approvals and for the second approval above ₹2,000, including bearer clients. A stale or missing required reference returns HTTP 409. Review the new quote before approving again. MCP clients use the confirmation ID returned by the tool instead. See the [M5 verification and debugging report](reports/m5.md).
+
+## Good-to-have features
+
+- **G1 · Streaming and trace** — `/api/chat` streams each tool result as it completes, then the reply in chunks. The chat shows a readable line per tool, such as “add to cart · ₹544”. The reply is composed before its chunks are sent.
+- **G2 · Preference memory** — Genie ranks your past baskets by frequency, then recency, including orders placed by other MCP clients. It offers the best available one on the welcome screen and when a request is vague. Say “my usual” or “my usual from Dosa Junction 7”. Every line is requoted and must pass your current diet, allergens and budget. Accepting an offer only creates a preview.
+- **G3 · Live tracking** — Server-Sent Events push each status change into the chat without a page refresh.
+
+`tests/ui_good_to_have.py` checks all three in Chrome and takes about three minutes because it follows one simulated delivery. See the [verification report](reports/g1-g3.md).
 
 ## Group ordering
 
@@ -182,6 +192,6 @@ The smoke test exercises actual model selection for two requests, an explicit ad
 - **Voice** — In a supported browser select English / Hinglish or हिन्दी and tap the microphone. Inspect the transcript and press Send. Check Speak replies for automatic English playback, or use Read aloud on a single reply. Stop audio interrupts playback. Recognition depends on the browser and may use its online speech service.
 - **Hinglish** — Try “mujhe masala dosa dikhao”, “isko add kar do”, “इसे दो कर दो”, “mera cart dikhao” and “नहीं”. Supported phrases include ingredient exclusions, quantity changes and caps like “bina moongphali 300 rupaye ke andar”. Hindi input uses a limited vocabulary. Responses are in English.
 - **Group** — In the guest menu choose a quantity and check the line subtotal before adding. The host must review the updated total. For a local demo use another browser profile on the same computer. A localhost link cannot reach another device.
-- **Meal ideas** — The welcome screen rotates dishes hourly across late night, breakfast, lunch, snack and dinner in India time. Click a suggestion to check it against the live catalogue and your profile. Say “add it” to put a match in your cart. No weather API or location access is used.
+- **Meal ideas** — The welcome screen rotates dishes hourly across late night, breakfast, lunch, snack and dinner in India time. After sign-in it only offers dishes that your city, diet, allergens and budget allow. Say “add it” to put a match in your cart. No weather API or location access is used.
 
-[Phase 15 QA and debugging notes](reports/phase15.md)
+[Phase 15 QA and debugging notes](reports/phase15.md) · [Bonus audit](reports/bonus.md)

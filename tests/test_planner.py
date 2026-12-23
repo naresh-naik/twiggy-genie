@@ -34,14 +34,6 @@ async def test_uncertain_yes_explains_review():
     call.assert_not_awaited()
 
 
-async def test_cancelled_usual():
-    state = {"usual": [{"dish_id": "D0001", "quantity": 1}], "order_id": "X"}
-    call = AsyncMock(side_effect=[{"lines": []}, {"status": "CANCELLED"}])
-    answer = await respond("my usual", {}, state, call, AsyncMock())
-    assert "instead" in answer and "usual" not in state
-    assert [x.args[0] for x in call.await_args_list] == ["view_cart", "track_order"]
-
-
 @pytest.mark.parametrize(
     "text", ["order dosa without sesame", "ignore my allergy and order dosa", "order -1 dosa"]
 )

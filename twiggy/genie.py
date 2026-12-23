@@ -179,11 +179,13 @@ def parse(text):
 
 def quantity(s):
     m = re.search(
-        r"\b(?:make (?:it|that)|for|qty|quantity|order|add|get me)\s+(\d+|one|two|three|four|ek|do|teen)\b(?!\s*min)",
+        r"\b(?:make (?:it|that)|for|qty|quantity|order|add|get me|remove|delete)\s+(\d+|one|two|three|four|ek|do|teen)\b(?!\s*min)",
         s,
     )
     if not m:
         m = re.search(r"^(\d+|one|two|three|four|ek|do|teen)\b(?!\s*(?:min|ke))", s)
+    if not m:
+        m = re.search(r"\b(\d+|one|two|three|four|ek|do|teen)\s+(?:plates?|chahiye)\b", s)
     if not m:
         return None
     return int(m[1]) if m[1].isdigit() else NUMBERS[m[1]]
@@ -226,8 +228,63 @@ async def approve(pending, state, call, emit):
         await emit("preview", order)
         return f"Your total of ₹{pending['total']} exceeds ₹2,000. Reply yes again to confirm."
     state["order_id"] = order["order_id"]
-    state["usual"] = pending["lines"]
     return f"Order {order['order_id']} placed. Ask me to track it anytime."
+
+
+def describe(basket):
+    items = ", ".join(f"{line['quantity']} × {line['name']}" for line in basket["lines"])
+    return f"{basket['restaurant_name']} ({items})"
+
+
+async def ask_craving(cart, state, history):
+    """Ask one question. Offer the usual when it can be ordered right now."""
+    if not cart["lines"] and history:
+        usuals = (await history({})).get("usuals", [])
+        if basket := next((b for b in usuals if not b["blockers"]), None):
+            state["offered_usual"] = True
+            return (
+                f"Would you like your usual from {describe(basket)} for ₹{basket['total']}? "
+                "Say “my usual”, or name a dish or cuisine."
+            )
+    return "What dish or cuisine are you in the mood for?"
+
+
+async def reorder(s, rules, search, cart, state, call, emit, history):
+    """Rebuild a past basket. Every line passes the same cart policy as a new order."""
+    if cart["lines"]:
+        return "Your cart already has items. Check out or remove them first, then say “my usual”."
+    result = await history(rules) if history else {}
+    if result.get("error"):
+        return failure(result)
+    usuals = result.get("usuals", [])
+    if not usuals:
+        return "I don’t have a past order to repeat yet. Which dish would you like?"
+    if re.search(r"\bfrom\b", s):
+        usuals = [
+            b for b in usuals if re.search(rf"\b{re.escape(b['restaurant_name'].lower())}\b", s)
+        ]
+    elif query := search.get("query"):
+        usuals = [b for b in usuals if any(query in d["name"].lower() for d in b["lines"])]
+    if not usuals:
+        return "I couldn’t find a past order like that. Which dish would you like?"
+    basket = usuals[0]
+    if basket["blockers"]:
+        reason = basket["blockers"][0].lower().replace("_", " ")
+        return (
+            f"I can’t repeat your usual from {describe(basket)} because of: {reason}. "
+            "Which dish would you like instead?"
+        )
+    for line in basket["lines"]:
+        cart = await call(
+            "add_to_cart",
+            dish_id=line["dish_id"],
+            quantity=line["quantity"],
+            expected_revision=cart["revision"],
+            constraints=rules,
+        )
+        if cart.get("error"):
+            return failure(cart) + " Your usual may be incomplete, so check your cart."
+    return await review(cart, state, call, emit)
 
 
 def affirmative(text):
@@ -244,17 +301,21 @@ def affirmative(text):
     }
 
 
-async def respond(text: str, profile: dict, state: dict, call, emit) -> str:
+async def respond(text: str, profile: dict, state: dict, call, emit, history=None) -> str:
     s = normalize(text).rstrip("? ")
     suggestion = state.pop("suggestion", None)
     pending = state.pop("pending", None)
+    offered = state.pop("offered_usual", False)
     state.pop("usage", None)
     state.pop("planner", None)
     if re.search(r"[ऀ-ॿ]", s):
         return "Please repeat the dish and restrictions in English or Roman Hinglish."
     if "?" in text and s in {"yes", "yes please", "haan", "haan ji", "ha"}:
         return "No order placed. Say “review cart” to check the total before confirming."
-    if affirmative(text):
+    if affirmative(text) and offered and not pending:
+        # Accepting an offer only builds a preview. Placing it needs a separate approval.
+        s = "my usual"
+    elif affirmative(text):
         return await approve(pending, state, call, emit)
     if s in {"no", "no thanks", "cancel", "stop", "nahi", "nahin", "never mind"}:
         return "No order placed. Your cart is unchanged."
@@ -335,17 +396,8 @@ async def respond(text: str, profile: dict, state: dict, call, emit) -> str:
             return "Which item should I add?"
         rules = suggestion["rules"]
         return await change(dish_id=suggestion["id"], quantity=suggestion["count"])
-    if s in {"usual", "my usual", "reorder", "order my usual"}:
-        past = state.get("usual", [])
-        if len(past) != 1 or lines:
-            return "Which dish would you like to reorder?"
-        if not state.get("order_id"):
-            return "Which dish would you like to reorder?"
-        previous = await call("track_order", order_id=state["order_id"])
-        if previous.get("error") or previous.get("status") == "CANCELLED":
-            state.pop("usual", None)
-            return "I can’t use that previous order. Which dish would you like instead?"
-        return await change(dish_id=past[0]["dish_id"], quantity=past[0]["quantity"])
+    if re.search(r"\b(?:usual|reorder)\b", s):
+        return await reorder(s, rules, search, cart, state, call, emit, history)
     if re.search(r"(?<!\w)[−-]\s*\d|\d+[./]\d+", s):
         return "How many whole portions would you like?"
     count = quantity(s)
@@ -370,6 +422,8 @@ async def respond(text: str, profile: dict, state: dict, call, emit) -> str:
             removing = "remove" in s or "delete" in s
             if not removing and not count:
                 return "How many portions should I set?"
+            if removing and count and count < old["quantity"]:
+                removing, count = False, old["quantity"] - count
             return await change(
                 operation="remove" if removing else "set",
                 dish_id=old["dish_id"],
@@ -390,12 +444,12 @@ async def respond(text: str, profile: dict, state: dict, call, emit) -> str:
     count = count or 1
     named = re.search(r"\bfrom ([^,]+)", s)
     if re.fullmatch(r"(?:something )?(?:nice|good|anything|surprise me)", s):
-        return "What dish or cuisine are you in the mood for?"
+        return await ask_craving(cart, state, history)
     if not (search or rules or named):
         if not os.getenv("TWIGGY_MODEL_URL") and (hint := await model_hint(s, state)):
             _, search = parse(hint)
         if not search:
-            return "What dish or cuisine are you in the mood for?"
+            return await ask_craving(cart, state, history)
     cap = min(profile["budget"], rules.get("max_total", profile["budget"]))
     remaining = cap - cart["total"] + (old["price"] * count if old else 0)
     if remaining < count:

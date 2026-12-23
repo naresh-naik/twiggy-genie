@@ -258,7 +258,9 @@ if (Recognition) {
     mic.classList.remove('active');
     $('#hint').textContent = event.error === 'not-allowed'
       ? 'Microphone blocked. Allow access in browser settings or type your request.'
-      : 'Voice unavailable. Type your request instead.';
+      : ['network', 'service-not-allowed'].includes(event.error)
+        ? 'This browser has no speech service. Open Genie in Chrome or type your request.'
+        : 'I didn’t catch that. Try again or type your request.';
   };
 }
 function watchOrders() {
@@ -315,8 +317,23 @@ async function load() {
   $('#edit').textContent = 'Edit preferences →';
   renderCart(await api('cart'));
   watchOrders();
+  await Promise.all([offerUsual(), loadIdeas()]);
   $('#sharing').hidden = false;
   if (inviteToken) await openMenu();
+}
+// Offer the most repeated past order that is still available under the current profile.
+async function offerUsual() {
+  $('#usual')?.remove();
+  try {
+    const {usuals} = await api('orders/usual');
+    const best = usuals.find(b => !b.blockers.length);
+    if (!best) return;
+    const items = best.lines.map(d => d.quantity + ' × ' + d.name).join(', ');
+    const button = action($('#suggestions'), 'Your usual from ' + best.restaurant_name + '? ' + items,
+      () => send('my usual'));
+    button.id = 'usual';
+    $('#suggestions').prepend(button);
+  } catch { /* A missing suggestion should not block ordering. */ }
 }
 let cartRevision;
 renderCart({lines:[],total:0});
@@ -332,6 +349,15 @@ load().catch(err => {
 
 // Local meal-time suggestion. The same policy checks apply to chip clicks and typed requests.
 const ideaButton = add($('#suggestions'), 'button', '');
+const ANYTIME = ['pav bhaji','paneer','rice','khichdi','idli','vada','salad','gulab jamun','rasmalai'];
+let menuNames; // Eligible dish names for the signed-in profile. Undefined before sign-in.
+async function loadIdeas() {
+  try {
+    const {restaurants} = await api('restaurants');
+    menuNames = restaurants.flatMap(r => r.dishes.map(d => d.name.toLowerCase()));
+  } catch { menuNames = undefined; }
+  refreshIdea();
+}
 function refreshIdea(now = new Date()) {
   const hour = Number(new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Kolkata', hour: '2-digit', hourCycle: 'h23'
@@ -340,7 +366,11 @@ function refreshIdea(now = new Date()) {
     hour < 11 ? ['Breakfast',['dosa','idli','upma']] :
     hour < 16 ? ['Lunch',['rice','thali','biryani']] :
     hour < 19 ? ['Snack',['chaat','vada pav','roll']] : ['Dinner',['paneer','thali','khichdi']];
-  const idea = ideas[hour % ideas.length];
+  const orderable = list => menuNames ? list.filter(i => menuNames.some(name => name.includes(i))) : list;
+  const choices = [orderable(ideas), orderable(ANYTIME)].find(list => list.length);
+  ideaButton.hidden = !choices;
+  if (!choices) return;
+  const idea = choices[hour % choices.length];
   ideaButton.textContent = period + ' idea · ' + idea;
   ideaButton.onclick = () => send('Suggest ' + idea);
 }

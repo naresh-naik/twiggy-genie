@@ -13,48 +13,64 @@ from .commerce import run
 from .db import Session
 
 
+def field(description, default=None, **limits):
+    return Field(default, description=description, **limits)
+
+
+ALLERGENS = (
+    "Any of peanut, tree_nut, shellfish, gluten, egg, dairy, soy. Adds to the saved profile."
+)
+
+
 class Filters(Strict):
-    query: str | None = None
-    cuisine: str | None = None
-    city: str | None = None
-    veg_only: bool = False
-    diet: Diet | None = None
-    exclude_allergens: list[str] | None = None
-    max_price: float | None = None
-    min_rating: float | None = None
-    max_eta_minutes: int | None = None
-    min_spice: int | None = None
-    max_spice: int | None = None
+    query: str | None = field("Dish, cuisine or restaurant words, such as 'masala dosa'.")
+    cuisine: str | None = field("Such as South Indian, North Indian, Chinese or Desserts.")
+    city: str | None = field("Defaults to the profile city. Other cities return nothing.")
+    veg_only: bool = field("Only vegetarian dishes.", False)
+    diet: Diet | None = field("Stricter diet for this search. Cannot relax the profile.")
+    exclude_allergens: list[str] | None = field(ALLERGENS)
+    max_price: float | None = field("Highest price of one portion in INR, inclusive.")
+    min_rating: float | None = field("Lowest restaurant rating out of 5.")
+    max_eta_minutes: int | None = field("Longest preparation plus travel time in minutes.")
+    min_spice: int | None = field("Lowest spice level. Use 4 for spicy food.")
+    max_spice: int | None = field("Highest spice level. Use 2 for mild food.")
 
 
 class Menu(Filters):
-    restaurant_id: str
+    restaurant_id: str = Field(description="Such as R001.")
 
 
 class Rules(Strict):
-    diet: Diet | None = None
-    exclude_allergens: list[str] | None = None
-    max_total: float | None = None
-    max_eta_minutes: int | None = None
+    diet: Diet | None = field("Stricter diet for this cart.")
+    exclude_allergens: list[str] | None = field(ALLERGENS)
+    max_total: float | None = field("Highest cart total in INR, inclusive.")
+    max_eta_minutes: int | None = field("Longest acceptable delivery time in minutes.")
 
 
 class Revision(Strict):
-    expected_revision: int | None = None
+    expected_revision: int | None = field(
+        "Reject the call if the cart changed since this revision."
+    )
 
 
 class Edit(Revision):
-    dish_id: str
-    restaurant_id: str | None = None
-    quantity: int | None = Field(None, ge=1, le=1000, strict=True)
-    operation: Literal["add", "remove", "set", "swap", "replace_cart"] = "add"
-    constraints: Rules | None = None
-    replace_dish_id: str | None = None
-    request_id: str | None = None
+    dish_id: str = Field(description="Such as D0001.")
+    restaurant_id: str | None = field("Optional check that the dish belongs to this restaurant.")
+    quantity: int | None = field(
+        "Portions. Defaults to 1. A swap keeps the old quantity.", ge=1, le=1000, strict=True
+    )
+    operation: Literal["add", "remove", "set", "swap", "replace_cart"] = field(
+        "add increases the quantity and set overwrites it. replace_cart empties the cart first.",
+        "add",
+    )
+    constraints: Rules | None = field("Limits the user stated for this order. They persist.")
+    replace_dish_id: str | None = field("For swap, the dish to take out.")
+    request_id: str | None = field("Unique ID that makes a retry safe.")
 
 
 class Place(Strict):
-    confirmation_id: str
-    extra_confirmed: bool = False
+    confirmation_id: str = Field(description="From preview_order, after the user approves.")
+    extra_confirmed: bool = field("True only for the second approval above ₹2,000.", False)
 
 
 class Track(Strict):
