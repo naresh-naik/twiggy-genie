@@ -22,3 +22,11 @@ This second measure was added after the first results were known, so both number
 |---|---|
 | Alembic failed on the external drive with “null bytes” | macOS creates hidden ._ files there. The migration ran from a clean copy, as deployments do |
 | The rubric did not check that ten paneer biryanis were really paneer biryani | It now does |
+
+## Live release
+
+A Neon backup branch was made first. All 3,120 rows were compared after the first migration, and the JSON was dropped only after 29 MCP task tests passed on the new version. No users or orders were lost. The public site then passed 170 tests, with one skipped because it needs its own database, and scored 35/40 strict and 40/40 correct outcomes.
+
+The meal-idea browser check failed once while eight suites ran together, because a panel took over five seconds to appear. It passed twice when run alone. Twelve simultaneous new visitors waited up to 5.5 seconds while Vercel started extra instances, then under one second.
+
+Gemini and Groq read 11 of 12 unusual requests in this run. Genie asked a question for the twelfth. Groq answered one request after Gemini failed, which is the first live use of the backup.

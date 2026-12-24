@@ -121,24 +121,25 @@ The Playwright scripts use installed Chrome. The live browser check uses BASE_UR
 
 ### M6 · All 40 supplied intents
 
-The local Docker and public GitHub Codespaces runs used the same 40 cases. Each run recorded 17 simulated purchases. Other successful outcomes included expected clarifications and refusals. The separate local regression suite passed 168/168 tests, including fifteen [grader-style MCP tasks](tests/test_mcp_tasks.py) with allergen, diet, budget and injection traps.
+The local server and the public Vercel site ran the same 40 cases. The separate regression suite passed 171/171 tests, including fifteen [grader-style MCP tasks](tests/test_mcp_tasks.py) with allergen, diet, budget and injection traps.
 
-| Metric per run | Local Docker | Public Codespace |
+| Metric per run | Local | Public Vercel |
 |---|---:|---:|
-| Task success | 35/40 (87.5%) | 35/40 (87.5%) |
-| Macro average across 13 distinct prompts | 85.4% | 85.4% |
+| Strict task success | 35/40 (87.5%) | 35/40 (87.5%) |
+| Correct outcomes | 40/40 (100%) | 40/40 (100%) |
+| Strict average across 13 distinct prompts | 85.4% | 85.4% |
 | Cases with observed constraint violations | 0/40 | 0/40 |
-| Mean MCP tool calls per case | 3.55 | 3.55 |
-| Mean / p95 chat latency per case | 308 / 408 ms | 734 / 1029 ms |
+| Mean MCP tool calls per case | 3.85 | 3.85 |
+| Mean / p95 chat latency per case | 496 / 1016 ms | 854 / 1438 ms |
 | Model API cost, total / per case | $0 / $0 | $0 / $0 |
+
+Strict success needs the exact dish to be ordered. No open restaurant sells what IDs 5, 15, 20, 29 and 34 ask for within the limits, so they always fail it. The script proves this from the raw dataset. Correct outcomes accepts such a case only if Genie says it found nothing, leaves the cart empty and completes a safe alternative when one exists. This second measure was added after the first results were known. [Details](reports/typed-catalogue.md).
 
 These cases reported no model usage. Latency sums all chat turns in each case, excluding profile setup and verification reads. Run `python evals.py "$BASE_URL"` for a fresh run in `reports/`. Run `python tests/verify_eval.py` to cross-check the two saved runs.
 
-A later run on Vercel also passed 35/40 with no violations, at 824 / 1190 ms mean / p95.
-
 [Method and failure analysis](reports/m6.md) · [Local results](reports/latest/evaluation.md) · [Local traces](reports/latest/eval.jsonl) · [Public results](reports/public/evaluation.md) · [Public traces](reports/public/eval.jsonl) · [Baseline](reports/evaluation-initial.md)
 
-IDs 5, 15, 20, 29 and 34 lacked a matching open vendor in the requested city. These remain failures under the strict purchase rubric. The initial response sometimes suggested fewer portions when even one was unavailable. Genie now checks one serving before asking. The internal 90% target remains unmet. The evaluator inspects snapshots after each turn and uses wording checks for refusals. It cannot prove the absence of temporary writes inside a turn. For model-enabled runs provide INPUT_USD_PER_M and OUTPUT_USD_PER_M for pricing.
+The strict result stays below the internal 90% target. The evaluator inspects snapshots after each turn and uses wording checks for refusals. It cannot prove the absence of temporary writes inside a turn. For model-enabled runs provide INPUT_USD_PER_M and OUTPUT_USD_PER_M for pricing.
 
 ### Chat approvals
 

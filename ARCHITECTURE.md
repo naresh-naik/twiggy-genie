@@ -34,7 +34,7 @@ Chat approvals are session-bound. The browser echoes the preview event’s revie
 
 ## Storage and tradeoffs
 
-User profiles, conversation state, catalogue attributes, cart quantities and frozen order lines use JSON columns. Keys, owners, status, timestamps and sessions are relational. Whole rupees match the dataset. Quantities prepare in parallel. ETA is the longest preparation time plus rounded-up Haversine travel at 20 km/h. An optional pin overrides the fixed city center. The address string is not geocoded. No taxes, delivery fees, payment calls or real deliveries occur.
+Restaurants and dishes use typed, required columns with check constraints. PostgreSQL filters them by city, opening status, rating, cuisine, price and spice. User profiles, conversation state, cart quantities and frozen order lines use JSON columns, because each is read and written as a whole. Keys, owners, status, timestamps and sessions are relational. Whole rupees match the dataset. Quantities prepare in parallel. ETA is the longest preparation time plus rounded-up Haversine travel at 20 km/h. An optional pin overrides the fixed city center. The address string is not geocoded. No taxes, delivery fees, payment calls or real deliveries occur.
 
 The simulator uses elapsed time since placement. It transitions at 15, 45, 90 and 150 seconds. PLACED and ACCEPTED permit cancellation. Restarting catches up from stored placement times. The SSE route checks the current user's orders every two seconds and sends changed snapshots. Reconnection refreshes current state without historical event replay. If the first SSE payload takes longer than 4.5 seconds, the browser switches to an authenticated snapshot every three seconds.
 
