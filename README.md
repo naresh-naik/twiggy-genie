@@ -1,5 +1,7 @@
 # Twiggy Genie
 
+[![Tests](https://github.com/naresh-naik/twiggy-genie/actions/workflows/tests.yml/badge.svg)](https://github.com/naresh-naik/twiggy-genie/actions/workflows/tests.yml)
+
 [Open the GitHub Pages walkthrough](https://naresh-naik.github.io/twiggy-genie/) · [M3–M6 audit](reports/m3-m6.md)
 
 [Interactive Genie](https://twiggy-genie-lilac.vercel.app/) · [Health](https://twiggy-genie-lilac.vercel.app/health) · [Deployment evidence](reports/hosting.md)
@@ -71,6 +73,14 @@ npx -y @modelcontextprotocol/inspector --cli "$BASE_URL/mcp" \
   --method tools/call --tool-name get_menu --tool-arg restaurant_id=R001 \
   --header "Authorization: Bearer $TOKEN"
 ```
+
+To use Claude Code as the client, set TOKEN as above and run the following. Then ask Claude for something like “order me one spicy dish under ₹300”.
+
+```sh
+claude mcp add --transport http twiggy "$BASE_URL/mcp" --header "Authorization: Bearer $TOKEN"
+```
+
+Claude Code passed 5/5 scenarios on the public server, including allergen, budget and injection traps. [Transcript](reports/claude-client.md) · Repeat it with `python tests/claude_client.py`.
 
 In other clients choose Streamable HTTP, the same /mcp URL and the Authorization header above. Tokens expire after 24 hours. Registered users can request a separate token with authenticated POST /api/token. Diet values are veg, jain, eggetarian and nonveg. Supported tags are peanut, tree_nut, shellfish, gluten, egg, dairy and soy. Cities are Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune.
 

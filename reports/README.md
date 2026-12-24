@@ -45,3 +45,5 @@ For the walkthrough, start with the two-approval transaction in [architecture](.
 [Permanent hosting · Vercel and Neon](hosting.md)
 
 [Language model for unusual requests](ai-model.md)
+
+[Claude Code as a real MCP client](claude-client.md)
