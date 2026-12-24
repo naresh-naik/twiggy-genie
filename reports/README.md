@@ -43,3 +43,5 @@ For the walkthrough, start with the two-approval transaction in [architecture](.
 [Checklist audit · Clean build and hidden-test rehearsal](checklist.md)
 
 [Permanent hosting · Vercel and Neon](hosting.md)
+
+[Language model for unusual requests](ai-model.md)

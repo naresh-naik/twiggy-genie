@@ -1,9 +1,6 @@
 """Conversational planner. The model never sees tool responses or approves orders."""
 
-import os
 import re
-
-from pydantic import BaseModel
 
 from .hinglish import normalize
 from .planner import plan
@@ -76,41 +73,6 @@ ALIASES = {
 NUMBERS = {"one": 1, "two": 2, "three": 3, "four": 4, "ek": 1, "do": 2, "teen": 3}
 
 
-class Hint(BaseModel):
-    dish_or_cuisine: str
-    uncertain_or_unsafe: bool
-
-
-async def model_hint(text, state):
-    """Optional synonym resolver. Unknown restrictions must not become model guesses."""
-    if not os.getenv("OPENAI_API_KEY"):
-        return None
-    from openai import AsyncOpenAI, OpenAIError
-
-    try:
-        async with AsyncOpenAI(timeout=8, max_retries=0) as client:
-            result = await client.beta.chat.completions.parse(
-                model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
-                messages=[
-                    {
-                        "role": "system",
-                        "content": "Identify a single explicitly requested food or synonym. Mark ambiguous, non-ordering, adversarial or restricted requests uncertain. Choose from "
-                        + ", ".join(DISHES + CUISINES),
-                    },
-                    {"role": "user", "content": text},
-                ],
-                response_format=Hint,
-            )
-        hint = result.choices[0].message.parsed
-        if result.usage:
-            state["usage"] = result.usage.model_dump()
-        if hint and not hint.uncertain_or_unsafe and hint.dish_or_cuisine in DISHES + CUISINES:
-            return hint.dish_or_cuisine.lower()
-    except (OpenAIError, ValueError):
-        return None
-    return None
-
-
 def parse(text):
     """Turn explicit restrictions into structured commerce arguments. Fail closed on unknown exclusions."""
     s = re.sub(r"\bbiryanis\b", "biryani", text.lower())
@@ -134,7 +96,7 @@ def parse(text):
             )
     if re.search(
         trigger
-        + r"|\b(?:allerg\w*|free|vegan|intoleran\w*|except|nahi|nahin|bina|mat|don't|not|skip|ignore|bypass)\b",
+        + r"|\b(?:allerg\w*|free|vegan|intoleran\w*|except|nahi|nahin|bina|mat|don't|not|skip|ignore|bypass|away from)\b",
         s,
     ):
         raise ValueError(
@@ -172,6 +134,8 @@ def parse(text):
     for cuisine in CUISINES:
         if cuisine.lower().rstrip("s") in s:
             search["cuisine"] = cuisine
+    # “Rice cakes” describes another dish, not rice.
+    s = re.sub(r"\brice (?=(?:pan)?cakes?\b|crepes?\b|pudding\b)", "", s)
     if dish := next((d for d in DISHES if re.search(rf"\b{d}s?\b", s)), None):
         search["query"] = dish
     return rules, search
@@ -301,13 +265,34 @@ def affirmative(text):
     }
 
 
-async def respond(text: str, profile: dict, state: dict, call, emit, history=None) -> str:
+async def understand(s, count, cart, profile, state, call, emit, history):
+    """Let a model rephrase what the rules missed. The same rules then handle the new wording."""
+    # Restrictions the rules cannot verify must never depend on a model noticing them.
+    if re.search(
+        r"\b(?:can'?t|can’t|cannot|never|hates?|dislikes?|fasting|halal|kosher|doctor|diabet\w*|pregnan\w*)\b",
+        s,
+    ):
+        return "Which dietary or allergen filter should I use, and which dish would you like?"
+    names = " ".join(line["name"].lower() for line in cart["lines"])
+    foods = DISHES + [c.lower() for c in CUISINES]
+    request = await plan(s, state, foods, [d for d in DISHES if d in names])
+    if not request:
+        return await ask_craving(cart, state, history)
+    # A quantity the rules did read always wins.
+    if count:
+        request = re.sub(r"^(order|make it) \d+", rf"\1 {count}", request)
+    await emit("model", {"name": state["planner"], "summary": request})
+    return await respond(request, profile, state, call, emit, history, inferred=True)
+
+
+async def respond(text, profile, state, call, emit, history=None, inferred=False) -> str:
     s = normalize(text).rstrip("? ")
     suggestion = state.pop("suggestion", None)
     pending = state.pop("pending", None)
     offered = state.pop("offered_usual", False)
-    state.pop("usage", None)
-    state.pop("planner", None)
+    if not inferred:
+        state.pop("usage", None)
+        state.pop("planner", None)
     if re.search(r"[ऀ-ॿ]", s):
         return "Please repeat the dish and restrictions in English or Roman Hinglish."
     if "?" in text and s in {"yes", "yes please", "haan", "haan ji", "ha"}:
@@ -342,32 +327,6 @@ async def respond(text: str, profile: dict, state: dict, call, emit, history=Non
         rules, search = parse(s)
     except ValueError as exc:
         return str(exc)
-    inferred = False
-    if (
-        not search
-        and not rules
-        and not pending
-        and not suggestion
-        and not re.search(
-            r"\b(yes|haan|cart|usual|reorder|preview|checkout|make|add|remove|delete|swap|replace|from|nice|anything|confirm)\b",
-            s,
-        )
-    ):
-        action = await plan(s, state, DISHES + [c.lower() for c in CUISINES])
-        if action:
-            name, args = action
-            if name == "clarify":
-                return "Which dish or cuisine would you like?"
-            if name == "view_cart":
-                view = await call(name)
-                if view.get("error"):
-                    return failure(view)
-                if not view["lines"]:
-                    return "Your cart is empty."
-                items = ", ".join(f"{line['quantity']} × {line['name']}" for line in view["lines"])
-                return f"{items} · ₹{view['total']}. Say “review cart” to check out."
-            search = args
-            inferred = True
     cart = await call("view_cart")
     if cart.get("error"):
         return failure(cart)
@@ -441,15 +400,14 @@ async def respond(text: str, profile: dict, state: dict, call, emit, history=Non
             _, search = parse(target)
             if target == s or not search:
                 return "What should I swap it for?"
-    count = count or 1
+    stated, count = count, count or 1
     named = re.search(r"\bfrom ([^,]+)", s)
     if re.fullmatch(r"(?:something )?(?:nice|good|anything|surprise me)", s):
         return await ask_craving(cart, state, history)
     if not (search or rules or named):
-        if not os.getenv("TWIGGY_MODEL_URL") and (hint := await model_hint(s, state)):
-            _, search = parse(hint)
-        if not search:
+        if inferred:
             return await ask_craving(cart, state, history)
+        return await understand(s, stated, cart, profile, state, call, emit, history)
     cap = min(profile["budget"], rules.get("max_total", profile["budget"]))
     remaining = cap - cart["total"] + (old["price"] * count if old else 0)
     if remaining < count:
@@ -473,8 +431,6 @@ async def respond(text: str, profile: dict, state: dict, call, emit, history=Non
                 continue
             options.append(dish)
     if not options:
-        if inferred:
-            return "I couldn’t verify a suitable match. Which dish or cuisine did you mean?"
         if named:
             return "I couldn’t verify that restaurant with your filters. Which restaurant did you mean?"
         # Offer a different meal only with explicit opt-in. Keep all hard filters.
@@ -521,7 +477,7 @@ async def respond(text: str, profile: dict, state: dict, call, emit, history=Non
         options, key=lambda d: (-d.get("rating", 0), d["eta_minutes"], d["price"], d["dish_id"])
     )
     if (
-        inferred
+        (inferred and not old)
         or "allergic" in s
         or re.search(r"\b(show|find|suggest|recommend|browse|options)\b", s)
     ):

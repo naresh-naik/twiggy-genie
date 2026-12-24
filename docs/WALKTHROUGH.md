@@ -26,6 +26,8 @@ GitHub Pages shows recorded journeys. The Python API, live MCP server, model and
 
 **Why does the confirmation ID live in code?** A prompt is a request and a model can be talked out of it. The server creates a random ID, stores only its hash, ties it to the exact cart, price, address and profile, and expires it after five minutes. Any edit cancels it and it works once. A model that skips the preview has no valid ID to send, so no order is possible.
 
-**How does the agent decide to ask or act?** It acts when one dish or cart line clearly matches and every limit is understood. It asks one question when the dish is missing (“something nice”), the target is unclear (“make it two” with an empty cart), there is a choice (“dosa or idli”), or a restriction cannot be verified (“no sesame”). Reads and previews happen freely. Orders always need a yes.
+**How does the agent decide to ask or act?** It acts when one dish or cart line clearly matches and every limit is understood. It asks one question when the dish is missing (“something nice”), the target is unclear (“make it two” with an empty cart), there is a choice (“dosa or idli”), or a restriction cannot be verified (“no sesame”). Reads and previews happen freely. Orders always need a yes. 
+
+**Where is the AI model?** Rules handle clear requests, because they are fast, free and predictable. A model helps when the rules are stuck, for example “a crispy fermented Indian crepe”. It rewrites the request as “order 1 dosa” and the rules check it like typed text. A new dish still needs “add it” and every order needs a yes. The model has no way to approve.
 
 **One eval failure and the change.** Case 15 asks for chicken biryani for two in Delhi. Genie used to suggest fewer portions, although even one was unavailable. It now checks a single portion first and offers a real alternative. The case still counts as a failure, because the requested dish was not ordered.

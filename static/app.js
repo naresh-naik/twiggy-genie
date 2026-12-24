@@ -181,6 +181,7 @@ async function send(text) {
       const event = JSON.parse(line);
       pending.remove();
       if (event.type === 'tool') message([event.name.replaceAll('_',' '),event.summary].filter(Boolean).join(' · '),'trace');
+      if (event.type === 'model') message('understood by ' + event.name + ' · ' + event.summary,'trace');
       if (event.type === 'preview') showReview(event);
       if (event.type === 'error') message(event.message);
       if (event.type === 'text') {

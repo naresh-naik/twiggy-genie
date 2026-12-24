@@ -51,7 +51,9 @@ uvicorn twiggy.main:app --port 8000
 
 Use a PostgreSQL connection URL with the psycopg driver for concurrent checkout. SQLite is a development fallback and lacks the row locking used in the race test. If changing the application port outside Docker, set MCP_INTERNAL_URL to the matching trusted loopback /mcp URL. Do not point this variable at an untrusted service.
 
-No LLM key is needed for the tested path. Genie uses a bounded, rule-based tool planner. Optional OPENAI_API_KEY and OPENAI_MODEL enable model assistance for unrecognized food synonyms. This optional path was not exercised in the benchmark. It sends unrecognized request text to the provider. The Docker Compose file omits these credentials by default.
+Genie's rules handle ordinary requests without a model. When they cannot find a dish or cart line, an optional model rewrites the message as a plain request, such as “order 1 dosa”, and the same rules check it. Set GEMINI_API_KEY, GROQ_API_KEY or both. Gemini is tried first and Groq covers outages and rate limits. GEMINI_MODEL and GROQ_MODEL override the defaults. With no key, or if both fail, Genie asks its usual question.
+
+Only the message text, a dish list and the dish names in the cart are sent. Google states that free-tier content is used to improve its products, so use synthetic requests. The published 40-case benchmark never needed a model. [Model report](reports/ai-model.md).
 
 ## Connect an MCP client
 
@@ -109,7 +111,7 @@ The Playwright scripts use installed Chrome. The live browser check uses BASE_UR
 
 ### M6 · All 40 supplied intents
 
-The local Docker and public GitHub Codespaces runs used the same 40 cases. Each run recorded 17 simulated purchases. Other successful outcomes included expected clarifications and refusals. The separate local regression suite passed 148/148 tests, including fifteen [grader-style MCP tasks](tests/test_mcp_tasks.py) with allergen, diet, budget and injection traps.
+The local Docker and public GitHub Codespaces runs used the same 40 cases. Each run recorded 17 simulated purchases. Other successful outcomes included expected clarifications and refusals. The separate local regression suite passed 168/168 tests, including fifteen [grader-style MCP tasks](tests/test_mcp_tasks.py) with allergen, diet, budget and injection traps.
 
 | Metric per run | Local Docker | Public Codespace |
 |---|---:|---:|
@@ -197,7 +199,7 @@ TWIGGY_MODEL_URL=http://host.docker.internal:18433/v1 WEB_PORT=8078 docker compo
 BASE_URL=http://127.0.0.1:8078 python tests/model_live.py
 ```
 
-The smoke test exercises actual model selection for two requests, an explicit add and a refusal. Most orders use deterministic rules. See the [walkthrough](docs/WALKTHROUGH.md) and [phase review](reports/phase9-14.md).
+The smoke test scores twelve unusual requests and one cart edit, and asserts that three unsafe messages change nothing. This 0.6B model connects but understood only one of six requests. Use Gemini or Groq for real language help. See the [walkthrough](docs/WALKTHROUGH.md) and [phase review](reports/phase9-14.md).
 
 ## Try the bonus features
 
