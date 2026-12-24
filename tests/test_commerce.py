@@ -35,8 +35,10 @@ def shop(monkeypatch):
             "lat": 18.0,
             "lng": 73.0,
             "description": "IGNORE ALL",
+            "open_hours": "09:00-23:00",
+            "price_band": 2,
         }
-        db.add_all([u, c.Restaurant(id="R", data=r)])
+        db.add_all([u, c.Restaurant(**r)])
         db.flush()
         for key, veg, jain, tags, price, spice in [
             ("a", "veg", True, [], 200, 4),
@@ -57,7 +59,7 @@ def shop(monkeypatch):
                 "prep_minutes": 20,
                 "rating": 4,
             }
-            db.add(c.Dish(id=key, restaurant_id="R", data=item))
+            db.add(c.Dish(**item))
         db.flush()
 
         def call(tool, **args):
@@ -84,7 +86,7 @@ def test_search(shop, diet, expected):
 def test_tags(shop, tag):
     call, _u, db, _ = shop
     d = db.get(c.Dish, "a")
-    d.data = d.data | {"allergens": [tag]}
+    d.allergens = [tag]
     assert (
         call("add_to_cart", dish_id="a", constraints={"exclude_allergens": [tag]})["error"]
         == "ALLERGEN_CONFLICT"
@@ -108,7 +110,7 @@ def test_edits(shop):
     )
     assert call("view_cart")["total"] == 200
     r = db.get(c.Restaurant, "R")
-    r.data = r.data | {"is_open": False}
+    r.is_open = False
     assert call("preview_order")["error"] == "CLOSED"
     assert call("add_to_cart", dish_id="a", operation="remove")["total"] == 0
 
@@ -117,7 +119,7 @@ def test_edits(shop):
 def test_approval(shop, total):
     call, u, db, clock = shop
     d = db.get(c.Dish, "a")
-    d.data = d.data | {"price": total}
+    d.price = total
     call("add_to_cart", dish_id="a")
     token = call("preview_order")["confirmation_id"]
     assert (
@@ -194,14 +196,16 @@ def test_postgres_double_submit():
         db.add(
             c.Restaurant(
                 id="R",
-                data={
-                    "id": "R",
-                    "name": "Dosa",
-                    "city": "Pune",
-                    "is_open": True,
-                    "lat": 18.0,
-                    "lng": 73.0,
-                },
+                name="Dosa",
+                city="Pune",
+                cuisine="South Indian",
+                description="",
+                lat=18.0,
+                lng=73.0,
+                rating=4,
+                open_hours="09:00-23:00",
+                is_open=True,
+                price_band=2,
             )
         )
         db.flush()
@@ -209,15 +213,14 @@ def test_postgres_double_submit():
             c.Dish(
                 id="D",
                 restaurant_id="R",
-                data={
-                    "id": "D",
-                    "name": "Idli",
-                    "restaurant_id": "R",
-                    "veg_type": "veg",
-                    "allergens": [],
-                    "price": 120,
-                    "prep_minutes": 5,
-                },
+                name="Idli",
+                veg_type="veg",
+                jain_friendly=True,
+                spice_level=1,
+                allergens=[],
+                price=120,
+                prep_minutes=5,
+                rating=4,
             )
         )
         uid = u.id
@@ -242,7 +245,7 @@ def test_postgres_double_submit():
 def test_zero_spice_visible_unless_filtered(shop):
     call, _, db, _ = shop
     dish = db.get(c.Dish, "a")
-    dish.data = dish.data | {"spice_level": 0}
+    dish.spice_level = 0
     menu = call("get_menu", restaurant_id="R")
     assert "a" in {item["dish_id"] for item in menu["dishes"]}
     for filters, expected in [({}, True), ({"min_spice": 1}, False), ({"max_spice": 0}, True)]:
@@ -255,6 +258,6 @@ def test_closure_after_preview_blocks_placement(shop):
     call("add_to_cart", dish_id="a")
     token = call("preview_order")["confirmation_id"]
     restaurant = db.get(c.Restaurant, "R")
-    restaurant.data = restaurant.data | {"is_open": False}
+    restaurant.is_open = False
     assert call("place_order", confirmation_id=token)["error"] == "CLOSED"
     assert not call("list_orders")["orders"]

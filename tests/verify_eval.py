@@ -21,7 +21,9 @@ def verify(folder, cases, digest):
         key = row["id"]
         assert row["answers"] and row["seconds"] > 0, key
         assert not row["usage"], "This check is for the published no-model runs"
-        assert not (row["violations"] and row["success"]), key
+        assert not (row["violations"] and (row["success"] or row["resolved"])), key
+        assert row["resolved"] or not row["success"], key
+        assert not (row["impossible"] and row["success"]), key
         groups[cases[key]].append(int(row["success"]))
         times.append(row["seconds"])
         tools = row["tools"]
@@ -41,6 +43,7 @@ def verify(folder, cases, digest):
         digest,
         f"Passed {n - len(failed)}/{n} ({(n - len(failed)) / n:.1%})",
         f"Failed IDs {failed}",
+        f"Correct outcomes {sum(r['resolved'] for r in rows)}/{n}",
         f"Mean of {len(groups)} prompt-group rates {macro:.1%}",
         f"Rows with observed violations {violations}/{n}",
         f"Mean tool calls {calls / n:.2f}",

@@ -188,36 +188,44 @@ def find(db, p, args, menu=False, words=()):
     if a.get("veg_only"):
         rules = tighten(rules, {"diet": "veg"})
     q = a.get("query", "").casefold().strip()
+    # The database narrows the catalogue. Diet and allergen policy stays in blockers().
+    places = select(Restaurant).order_by(Restaurant.id)
+    if menu:
+        places = places.where(Restaurant.id == a.get("restaurant_id"))
+    elif a.get("city", p["city"]).casefold() != p["city"].casefold():
+        return {"restaurants": []}
+    else:
+        places = places.where(
+            Restaurant.is_open,
+            Restaurant.city == p["city"],
+            Restaurant.rating >= a.get("min_rating", 0),
+            Restaurant.cuisine.icontains(a.get("cuisine", ""), autoescape=True),
+        )
     rs = {}
-    for item in db.scalars(select(Restaurant).order_by(Restaurant.id)):
-        r = item.data
-        if menu:
-            if r["id"] != a.get("restaurant_id"):
-                continue
-        elif (
-            not r["is_open"]
-            or r["city"] != p["city"]
-            or r["city"].casefold() != a.get("city", p["city"]).casefold()
-            or r["rating"] < a.get("min_rating", 0)
-            or a.get("cuisine", "").casefold() not in r["cuisine"].casefold()
-        ):
-            continue
+    for item in db.scalars(places):
+        r = item.as_dict()
         rs[r["id"]] = summary(r) | {
             "dishes": [],
             "travel": travel(p["lat"], p["lng"], r),
         }
-    for item in db.scalars(select(Dish).where(Dish.restaurant_id.in_(rs.keys())).order_by(Dish.id)):
-        d = item.data
+    menus = (
+        select(Dish)
+        .where(
+            Dish.restaurant_id.in_(rs),
+            Dish.spice_level.between(a.get("min_spice", 0), a.get("max_spice", 5)),
+        )
+        .order_by(Dish.id)
+    )
+    if "max_price" in a:
+        menus = menus.where(Dish.price <= a["max_price"])
+    for item in db.scalars(menus):
+        d = item.as_dict()
         r = rs[item.restaurant_id]
         text = " ".join([r["name"], r["cuisine"], d["name"]]).casefold()
         if q not in text or not all(word in text for word in words):
             continue
         entry = line(d, r["travel"])
-        if (
-            not a.get("min_spice", 0) <= d["spice_level"] <= a.get("max_spice", 5)
-            or entry["eta_minutes"] > a.get("max_eta_minutes", math.inf)
-            or d["price"] > a.get("max_price", math.inf)
-        ):
+        if entry["eta_minutes"] > a.get("max_eta_minutes", math.inf):
             continue
         reasons = blockers(d, rules)
         if not r["is_open"]:
@@ -244,9 +252,9 @@ def quote(db, p, quantities, constraints, revision):
     for key, count in quantities.items():
         row = db.get(Dish, key)
         require(row, "NOT_FOUND", "Dish not found.")
-        d = row.data
+        d = row.as_dict()
         if r is None:
-            r = db.get(Restaurant, row.restaurant_id, with_for_update={"read": True}).data
+            r = db.get(Restaurant, row.restaurant_id, with_for_update={"read": True}).as_dict()
             if not r["is_open"]:
                 issues.append("CLOSED")
             if p["city"] != r["city"]:

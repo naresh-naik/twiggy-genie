@@ -47,3 +47,5 @@ For the walkthrough, start with the two-approval transaction in [architecture](.
 [Language model for unusual requests](ai-model.md)
 
 [Claude Code as a real MCP client](claude-client.md)
+
+[Typed catalogue and fair evaluation](typed-catalogue.md)

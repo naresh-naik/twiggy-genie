@@ -48,13 +48,8 @@ def seed():
     restaurants, dishes, _ = load()
     with Session.begin() as db:
         for model, rows in [(Restaurant, restaurants), (Dish, dishes)]:
-            existing = {obj.id: obj for obj in db.query(model)}
             for item in rows:
-                if item["id"] in existing:
-                    existing[item["id"]].data = item
-                else:
-                    fields = {"restaurant_id": item["restaurant_id"]} if model == Dish else {}
-                    db.add(model(id=item["id"], data=item, **fields))
+                db.merge(model(**item))
             db.flush()
     print("Verified 120 restaurants, 3000 dishes and 40 intents")
 

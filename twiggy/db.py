@@ -1,7 +1,7 @@
 import os
 import uuid
 
-from sqlalchemy import JSON, ForeignKey, String, create_engine
+from sqlalchemy import ARRAY, JSON, CheckConstraint, ForeignKey, String, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 url = os.getenv("DATABASE_URL", "sqlite:///twiggy.db")
@@ -32,14 +32,49 @@ class Token(Base):
     expires: Mapped[float]
 
 
-class Restaurant(Base):
+class Catalogue:
+    """Read a row as the plain dictionary that policy checks, quotes and order snapshots use."""
+
+    def as_dict(self):
+        return {c.key: getattr(self, c.key) for c in self.__table__.columns}
+
+
+class Restaurant(Catalogue, Base):
     __tablename__ = "restaurants"
+    __table_args__ = (
+        CheckConstraint("rating BETWEEN 0 AND 5", name="restaurants_rating"),
+        CheckConstraint("price_band BETWEEN 1 AND 4", name="restaurants_price_band"),
+    )
     id: Mapped[str] = mapped_column(primary_key=True)
-    data: Mapped[dict] = mapped_column(JSON)
+    name: Mapped[str]
+    city: Mapped[str] = mapped_column(index=True)
+    cuisine: Mapped[str]
+    # Untrusted text from the dataset. No tool returns it.
+    description: Mapped[str]
+    lat: Mapped[float]
+    lng: Mapped[float]
+    rating: Mapped[float]
+    open_hours: Mapped[str]
+    is_open: Mapped[bool]
+    price_band: Mapped[int]
 
 
-class Dish(Base):
+class Dish(Catalogue, Base):
     __tablename__ = "dishes"
+    __table_args__ = (
+        CheckConstraint("veg_type IN ('veg', 'egg', 'nonveg')", name="dishes_veg_type"),
+        CheckConstraint("spice_level BETWEEN 0 AND 5", name="dishes_spice_level"),
+        CheckConstraint("price > 0", name="dishes_price"),
+        CheckConstraint("prep_minutes >= 0", name="dishes_prep_minutes"),
+        CheckConstraint("rating BETWEEN 0 AND 5", name="dishes_rating"),
+    )
     id: Mapped[str] = mapped_column(primary_key=True)
     restaurant_id: Mapped[str] = mapped_column(ForeignKey("restaurants.id"), index=True)
-    data: Mapped[dict] = mapped_column(JSON)
+    name: Mapped[str]
+    veg_type: Mapped[str]
+    jain_friendly: Mapped[bool]
+    spice_level: Mapped[int]
+    allergens: Mapped[list] = mapped_column(ARRAY(String).with_variant(JSON(), "sqlite"))
+    price: Mapped[int]
+    prep_minutes: Mapped[int]
+    rating: Mapped[float]
