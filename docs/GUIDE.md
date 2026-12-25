@@ -172,10 +172,6 @@ Clients calling `POST /api/chat` should send the latest preview’s `review_ref`
 | G1–G3 | Tool/reply streaming, usual-order memory and SSE delivery tracking ([verification](../reports/g1-g3.md)). |
 | Bonus | Limited Hinglish, shared carts, meal-time suggestions; voice input/output controls tested with simulated speech, physical microphone and playback are browser/device dependent ([bonus audit](../reports/bonus.md)). |
 
-## AI usage log
-
-See [AI usage](../README.md#ai-usage) in the README.
-
 ## Good-to-have features
 
 - **G1 · Streaming and trace** — `/api/chat` streams each tool result as it completes, then the reply in chunks. The chat shows a readable line per tool, such as “add to cart · ₹544”. The reply is composed before its chunks are sent.

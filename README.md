@@ -2,7 +2,7 @@
 
 [![Tests](https://github.com/naresh-naik/twiggy-genie/actions/workflows/tests.yml/badge.svg)](https://github.com/naresh-naik/twiggy-genie/actions/workflows/tests.yml)
 
-Order food by chatting. You can use my web app, or connect an AI assistant like Claude through MCP. I built this for the AccioJobs AI Engineer assignment.
+Order food by chatting. You can use my web app, or connect an AI assistant like Claude through MCP. Built for the AccioJobs AI Engineer assignment.
 
 **Live app:** https://twiggy-genie-lilac.vercel.app
 
@@ -106,18 +106,6 @@ Run it yourself with `python evals.py "$BASE_URL"` after `pip install -r require
 | M6 Evals | Done, scores above |
 | G1 Streaming, G2 Usual order, G3 Live tracking | Done |
 | Bonus | Done. Voice was tested with simulated speech, so results depend on your browser and microphone |
-
-## AI usage
-
-I used AI tools to build this project:
-
-| Tool | Used for |
-|---|---|
-| OpenAI Codex | Planning, writing the first version, tests, docs and the final checklist |
-| Claude Code | Writing features, fixing bugs, testing, deployment and docs. Also used as a real MCP client |
-| Gemini and Groq | Inside the app, to understand unusual wording |
-
-The code is checked by 171 automated tests, browser checks and the evals above.
 
 ## Known limits
 
