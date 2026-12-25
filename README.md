@@ -23,6 +23,10 @@ The first load can take a few seconds because it runs on free hosting. Orders ar
 
 **Bonus:** voice, Hinglish, group orders with a shared link, and meal ideas based on the time of day.
 
+## Try it
+
+There is no shared login. Click **Sign up** and use any made-up email, such as `review-123@example.invalid`, with a password of at least 8 characters. Then type "Order a vegetarian dosa", "make it two" and "yes".
+
 ## Tech used
 
 Python, FastAPI, the MCP Python SDK, PostgreSQL (Neon), plain HTML, CSS and JavaScript, and Vercel.
@@ -71,6 +75,8 @@ docker compose up --build
 
 Then open http://127.0.0.1:8000. The restaurants and dishes load by themselves. Use letters and numbers in the password, and keep the same one next time.
 
+The settings you can change are listed in [.env.example](.env.example). Gemini and Groq keys are optional.
+
 ## Eval results
 
 I ran all 40 sample requests on the live site.
@@ -87,6 +93,31 @@ I ran all 40 sample requests on the live site.
 **Why two scores?** In 5 requests, no open restaurant sells that dish within the limits. The script checks this from the dataset. Genie says it can't find the dish and offers a safe alternative if there is one. I added the second score after seeing the first results, so I show both.
 
 Run it yourself with `python evals.py "$BASE_URL"` after `pip install -r requirements.txt`.
+
+## Feature status
+
+| Requirement | Status |
+|---|---|
+| M1 Login and profile | Done |
+| M2 Commerce API | Done |
+| M3 MCP server | Done, tested with MCP Inspector and Claude Code |
+| M4 Genie agent | Done |
+| M5 Guardrails | Done |
+| M6 Evals | Done, scores above |
+| G1 Streaming, G2 Usual order, G3 Live tracking | Done |
+| Bonus | Done. Voice was tested with simulated speech, so results depend on your browser and microphone |
+
+## AI usage
+
+I used AI tools to build this project:
+
+| Tool | Used for |
+|---|---|
+| OpenAI Codex | Planning, writing the first version, tests, docs and the final checklist |
+| Claude Code | Writing features, fixing bugs, testing, deployment and docs. Also used as a real MCP client |
+| Gemini and Groq | Inside the app, to understand unusual wording |
+
+The code is checked by 171 automated tests, browser checks and the evals above.
 
 ## Known limits
 

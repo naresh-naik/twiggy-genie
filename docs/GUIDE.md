@@ -34,6 +34,8 @@ export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
 docker compose up --build
 ```
 
+A blank [`.env.example`](../.env.example) lists the supported configuration. To use Compose's local environment file instead of exporting the password, copy it to `.env`, fill `POSTGRES_PASSWORD` with a private random alphanumeric value (for example, generate one with `openssl rand -hex 24`), then run `docker compose up --build`. Never commit `.env`, provider keys, connection strings or tokens. For native Python, export the selected variables in your shell; the application does not automatically load the example file.
+
 Open [Genie](http://127.0.0.1:8000/) and [the HTTP API explorer](http://127.0.0.1:8000/docs). The first start downloads the [assignment archive](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip), verifies its SHA-256 and seeds 120 restaurants and 3,000 dishes. If offline, put 1797832421911-twiggy_genie_v1.zip at the repo root before building. Repeated seeds preserve IDs. The ZIP is excluded from Git. On macOS build from an internal disk, because Docker cannot read the hidden ._ files that macOS adds to some external drives.
 
 Try a synthetic Bengaluru vegetarian profile with a ₹1,200 budget. Send “Order a vegetarian dosa”, then “make it two”. Inspect the new quote and reply “yes”. Follow the status or cancel before preparation. “My usual” rebuilds your most repeated past order after checking it against your current profile. Use synthetic details only. No payments or deliveries occur.
@@ -58,6 +60,16 @@ Use a PostgreSQL connection URL with the psycopg driver for concurrent checkout.
 Genie's rules handle ordinary requests without a model. When they cannot find a dish or cart line, an optional model rewrites the message as a plain request, such as “order 1 dosa”, and the same rules check it. Set GEMINI_API_KEY, GROQ_API_KEY or both. Gemini is tried first and Groq covers outages and rate limits. GEMINI_MODEL and GROQ_MODEL override the defaults. With no key, or if both fail, Genie asks its usual question.
 
 Only the message text, a dish list and the dish names in the cart are sent. Google states that free-tier content is used to improve its products, so use synthetic requests. The published 40-case benchmark never needed a model. [Model report](../reports/ai-model.md).
+
+## Test logins and reviewer access
+
+The public app opens without a Vercel or GitHub account. For an isolated browser test:
+
+1. Open [the interactive app](https://twiggy-genie-lilac.vercel.app/) in a private/incognito window. Select **Sign up**.
+2. Use a unique synthetic email such as `review-<unique-suffix>@example.invalid` and a new password of at least eight characters. No real email or address is needed. Choose Bengaluru, veg, a synthetic address and a ₹1,200 budget.
+3. Try “Order a vegetarian dosa”, then “make it two”. Review the cart, and approve only if you want a simulated order. Sign out and sign back in with the synthetic credentials to test persistence.
+
+There is deliberately no shared test-account password; each reviewer gets an isolated cart and orders. For automated tests and MCP, use the fresh profile/token endpoint below, which needs no email or password. No physical food or payment is involved.
 
 ## Connect an MCP client
 
@@ -146,6 +158,23 @@ The strict result stays below the internal 90% target. The evaluator inspects sn
 ### Chat approvals
 
 Clients calling `POST /api/chat` should send the latest preview’s `review_ref` with an explicit approval. This is required for browser approvals and for the second approval above ₹2,000, including bearer clients. A stale or missing required reference returns HTTP 409. Review the new quote before approving again. MCP clients use the confirmation ID returned by the tool instead. See the [M5 verification and debugging report](../reports/m5.md).
+
+## Feature status
+
+| Requirement | Status / evidence |
+|---|---|
+| M1 Auth & profiles | Implemented; signup/login, profile restrictions, bearer sessions and owner isolation ([isolation tests](../tests/test_isolation.py)). |
+| M2 Commerce | Implemented; filters, ETA, closed-restaurant checks and simulated lifecycle ([commerce audit](../reports/commerce.md)). |
+| M3 MCP | Implemented; exactly eight typed tools, remote auth, expiring confirmation and actual client checks ([Claude Code report](../reports/claude-client.md)). |
+| M4 Genie | Implemented; multistep cart edits, clarification and explicit checkout ([agent report](../reports/m4.md)). |
+| M5 Guardrails | Implemented and regression-tested; dietary, allergen, budget, high-value approval and injection checks ([guardrail report](../reports/m5.md)). |
+| M6 Evaluation | All 40 supplied intents; 35/40 strict successes, 40/40 supplementary correct outcomes and zero observed violations ([evaluation](../reports/public/evaluation.md)). |
+| G1–G3 | Tool/reply streaming, usual-order memory and SSE delivery tracking ([verification](../reports/g1-g3.md)). |
+| Bonus | Limited Hinglish, shared carts, meal-time suggestions; voice input/output controls tested with simulated speech, physical microphone and playback are browser/device dependent ([bonus audit](../reports/bonus.md)). |
+
+## AI usage log
+
+See [AI usage](../README.md#ai-usage) in the README.
 
 ## Good-to-have features
 
