@@ -32,6 +32,25 @@ Above ₹2,000 the first approval only creates a fresh second challenge. A secon
 
 Chat approvals are session-bound. The browser echoes the preview event’s review_ref on its affirmative turn. This fingerprint does not authorize MCP placement. Overlapping turns are rejected and the pending reference is checked again inside the per-user lock. The raw confirmation ID stays server-side.
 
+## Data model
+
+```text
+users (id) 1 ── * tokens (user_id)
+           1 ── 0..1 carts (owner — primary key)
+           1 ── * orders (owner)
+restaurants (id) 1 ── * dishes (restaurant_id)
+```
+
+| Entity | Important fields |
+|---|---|
+| users | Unique email, Argon2 password hash, profile JSON, profile revision, per-user chat state. Eval-only users have no email/password. |
+| tokens | SHA-256 token digest, user foreign key, expiry. |
+| restaurants / dishes | Typed location, open status, cuisine and rating; dish diet, allergens, spice, price, prep time and restaurant foreign key. |
+| carts | User owner primary key, revision, dish quantities and constraints, hashed group invitation + expiry, confirmation challenge and request history. |
+| orders | Order ID, indexed owner/status, placement timestamp and immutable priced snapshot. |
+
+Cart quantities and frozen order lines reference catalogue IDs inside JSON rather than separate line tables. This keeps the small basket update atomic while preserving historical prices. The tradeoff is that item-level analytics need JSON extraction.
+
 ## Storage and tradeoffs
 
 Restaurants and dishes use typed, required columns with check constraints. PostgreSQL filters them by city, opening status, rating, cuisine, price and spice. User profiles, conversation state, cart quantities and frozen order lines use JSON columns, because each is read and written as a whole. Keys, owners, status, timestamps and sessions are relational. Whole rupees match the dataset. Quantities prepare in parallel. ETA is the longest preparation time plus rounded-up Haversine travel at 20 km/h. An optional pin overrides the fixed city center. The address string is not geocoded. No taxes, delivery fees, payment calls or real deliveries occur.
